@@ -2072,7 +2072,7 @@ FieldDecl *Sema::BuildCaptureField(RecordDecl *RD,
   FieldDecl *Field =
       FieldDecl::Create(Context, RD, /*StartLoc=*/Loc, /*IdLoc=*/Loc,
                         /*Id=*/nullptr, FieldType, TSI, /*BW=*/nullptr,
-                        /*Mutable=*/false, ICIS_NoInit);
+                        /*Mutable=*/true, ICIS_NoInit);
   // If the variable being captured has an invalid type, mark the class as
   // invalid as well.
   if (!FieldType->isDependentType()) {

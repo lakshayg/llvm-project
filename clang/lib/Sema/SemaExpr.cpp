@@ -18868,12 +18868,17 @@ static bool isVariableAlreadyCapturedInScopeInfo(CapturingScopeInfo *CSI,
     //   The type of such a data member is [...] an lvalue reference to the
     //   referenced function type if the entity is a reference to a function.
     //   [...]
-    if (Cap.isCopyCapture() && !DeclRefType->isFunctionType() &&
-        !(isa<LambdaScopeInfo>(CSI) &&
-          !cast<LambdaScopeInfo>(CSI)->lambdaCaptureShouldBeConst()) &&
-        !(isa<CapturedRegionScopeInfo>(CSI) &&
-          cast<CapturedRegionScopeInfo>(CSI)->CapRegionKind == CR_OpenMP))
-      DeclRefType.addConst();
+
+    // EXPERIMENT: Don't add const for already-captured variables since fields are mutable.
+    // This mirrors the change in captureInLambda().
+    // TODO: Re-enable with per-field mutability check when adding syntax for selective mutability.
+    //
+    // if (Cap.isCopyCapture() && !DeclRefType->isFunctionType() &&
+    //     !(isa<LambdaScopeInfo>(CSI) &&
+    //       !cast<LambdaScopeInfo>(CSI)->lambdaCaptureShouldBeConst()) &&
+    //     !(isa<CapturedRegionScopeInfo>(CSI) &&
+    //       cast<CapturedRegionScopeInfo>(CSI)->CapRegionKind == CR_OpenMP))
+    //   DeclRefType.addConst();
     return true;
   }
   return false;
@@ -19176,14 +19181,20 @@ static bool captureInLambda(LambdaScopeInfo *LSI, ValueDecl *Var,
     //   declared const (9.3.1) if and only if the lambda-expression's
     //   parameter-declaration-clause is not followed by mutable.
     DeclRefType = CaptureType.getNonReferenceType();
-    bool Const = LSI->lambdaCaptureShouldBeConst();
-    // C++ [expr.prim.lambda]p10:
-    //   The type of such a data member is [...] an lvalue reference to the
-    //   referenced function type if the entity is a reference to a function.
-    //   [...]
-    if (Const && !CaptureType->isReferenceType() &&
-        !DeclRefType->isFunctionType())
-      DeclRefType.addConst();
+
+    // EXPERIMENT: Don't add const to by-value captures since fields are mutable.
+    // This allows modification of captured variables even in const operator().
+    // TODO: Re-enable this with per-field mutability check when adding syntax
+    // for selective mutability.
+    //
+    // bool Const = LSI->lambdaCaptureShouldBeConst();
+    // // C++ [expr.prim.lambda]p10:
+    // //   The type of such a data member is [...] an lvalue reference to the
+    // //   referenced function type if the entity is a reference to a function.
+    // //   [...]
+    // if (Const && !CaptureType->isReferenceType() &&
+    //     !DeclRefType->isFunctionType())
+    //   DeclRefType.addConst();
   }
 
   // Add the capture.
