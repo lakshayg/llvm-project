@@ -35,7 +35,8 @@ enum LambdaCaptureKind {
   LCK_StarThis, ///< Capturing the \c *this object by copy
   LCK_ByCopy, ///< Capturing by copy (a.k.a., by value)
   LCK_ByRef,  ///< Capturing by reference
-  LCK_VLAType ///< Capturing variable-length array type
+  LCK_VLAType, ///< Capturing variable-length array type
+  LCK_Mutable = LCK_ByCopy ///< EXPERIMENT: Mutable capture (aliased to ByCopy for now)
 };
 
 } // end namespace clang

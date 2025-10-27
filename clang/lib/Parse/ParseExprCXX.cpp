@@ -880,8 +880,10 @@ bool Parser::ParseLambdaIntroducer(LambdaIntroducer &Intro,
     } else {
       TryConsumeToken(tok::ellipsis, EllipsisLocs[0]);
 
-      if (Tok.is(tok::amp)) {
-        Kind = LCK_ByRef;
+      // EXPERIMENT: Parse 'mutable' keyword for per-capture mutability
+      // LCK_Mutable is currently aliased to LCK_ByCopy (no behavior change yet)
+      if (Tok.isOneOf(tok::amp, tok::kw_mutable)) {
+        Kind = Tok.is(tok::amp) ? LCK_ByRef : LCK_Mutable;
         ConsumeToken();
 
         if (Tok.is(tok::code_completion)) {
@@ -895,6 +897,7 @@ bool Parser::ParseLambdaIntroducer(LambdaIntroducer &Intro,
 
       TryConsumeToken(tok::ellipsis, EllipsisLocs[1]);
 
+      // TODO: improve error messages relating to "mutable"
       if (Tok.is(tok::identifier)) {
         Id = Tok.getIdentifierInfo();
         Loc = ConsumeToken();
