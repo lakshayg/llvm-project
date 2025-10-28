@@ -648,7 +648,7 @@ enum class TrivialABIHandling {
   ConsiderTrivialABI
 };
 
-enum class TryCaptureKind { Implicit, ExplicitByVal, ExplicitByRef };
+enum class TryCaptureKind { Implicit, ExplicitByVal, ExplicitByRef, ExplicitMutable };
 
 enum class AllowFoldKind {
   No,

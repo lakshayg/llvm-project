@@ -1344,9 +1344,9 @@ void Sema::ActOnLambdaExpressionAfterIntroducer(LambdaIntroducer &Intro,
     if (C->Init.isUsable()) {
       addInitCapture(LSI, cast<VarDecl>(Var), C->Kind == LCK_ByRef, C->Kind == LCK_Mutable);
     } else {
-      TryCaptureKind Kind = C->Kind == LCK_ByRef
-                                ? TryCaptureKind::ExplicitByRef
-                                : TryCaptureKind::ExplicitByVal;
+      TryCaptureKind Kind = C->Kind == LCK_Mutable    ? TryCaptureKind::ExplicitMutable
+                          : C->Kind == LCK_ByRef      ? TryCaptureKind::ExplicitByRef
+                                                      : TryCaptureKind::ExplicitByVal;
       tryCaptureVariable(Var, C->Loc, Kind, EllipsisLoc);
     }
     if (!LSI->Captures.empty())
@@ -2072,7 +2072,7 @@ FieldDecl *Sema::BuildCaptureField(RecordDecl *RD,
   FieldDecl *Field =
       FieldDecl::Create(Context, RD, /*StartLoc=*/Loc, /*IdLoc=*/Loc,
                         /*Id=*/nullptr, FieldType, TSI, /*BW=*/nullptr,
-                        /*Mutable=*/true, ICIS_NoInit);
+                        /*Mutable=*/Capture.isMutableCapture(), ICIS_NoInit);
   // If the variable being captured has an invalid type, mark the class as
   // invalid as well.
   if (!FieldType->isDependentType()) {
@@ -2228,7 +2228,9 @@ ExprResult Sema::BuildLambdaExpr(SourceLocation StartLoc,
       } else {
         assert(From.isVariableCapture() && "unknown kind of capture");
         ValueDecl *Var = From.getVariable();
-        LambdaCaptureKind Kind = From.isCopyCapture() ? LCK_ByCopy : LCK_ByRef;
+        LambdaCaptureKind Kind = From.isMutableCapture() ? LCK_Mutable
+                               : From.isCopyCapture()    ? LCK_ByCopy
+                                                         : LCK_ByRef;
         return LambdaCapture(From.getLocation(), IsImplicit, Kind, Var,
                              From.getEllipsisLoc());
       }
