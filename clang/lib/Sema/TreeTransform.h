@@ -15677,7 +15677,7 @@ TreeTransform<Derived>::TransformLambdaExpr(LambdaExpr *E) {
           break;
         }
         NewVDs.push_back(NewVD);
-        getSema().addInitCapture(LSI, NewVD, C->getCaptureKind() == LCK_ByRef);
+        getSema().addInitCapture(LSI, NewVD, C->getCaptureKind() == LCK_ByRef, C->getCaptureKind() == LCK_Mutable);
         // Cases we want to tackle:
         //   ([C(Pack)] {}, ...)
         // But rule out cases e.g.

@@ -1234,8 +1234,7 @@ CXXConstructExpr::CXXConstructExpr(StmtClass SC, EmptyShell Empty,
 LambdaCapture::LambdaCapture(SourceLocation Loc, bool Implicit,
                              LambdaCaptureKind Kind, ValueDecl *Var,
                              SourceLocation EllipsisLoc)
-    : DeclAndBits(Var, 0), Loc(Loc), EllipsisLoc(EllipsisLoc) {
-  unsigned Bits = 0;
+    : Var(Var), Bits(0), Loc(Loc), EllipsisLoc(EllipsisLoc) {
   if (Implicit)
     Bits |= Capture_Implicit;
 
@@ -1248,6 +1247,10 @@ LambdaCapture::LambdaCapture(SourceLocation Loc, bool Implicit,
     Bits |= Capture_This;
     break;
 
+  case LCK_Mutable:
+    Bits |= Capture_Mutable;
+    assert(Var && "capture must have a variable!");
+    break;
   case LCK_ByCopy:
     Bits |= Capture_ByCopy;
     [[fallthrough]];
@@ -1258,16 +1261,17 @@ LambdaCapture::LambdaCapture(SourceLocation Loc, bool Implicit,
     assert(!Var && "VLA type capture cannot have a variable!");
     break;
   }
-  DeclAndBits.setInt(Bits);
 }
 
 LambdaCaptureKind LambdaCapture::getCaptureKind() const {
   if (capturesVLAType())
     return LCK_VLAType;
-  bool CapByCopy = DeclAndBits.getInt() & Capture_ByCopy;
-  if (capturesThis())
-    return CapByCopy ? LCK_StarThis : LCK_This;
-  return CapByCopy ? LCK_ByCopy : LCK_ByRef;
+  else if (Bits & Capture_Mutable)
+    return LCK_Mutable;
+  else if (Bits & Capture_ByCopy)
+    return capturesThis() ? LCK_StarThis : LCK_ByCopy;
+  else /* Bits & Capture_ByRef */
+    return capturesThis() ? LCK_This : LCK_ByRef;
 }
 
 LambdaExpr::LambdaExpr(QualType T, SourceRange IntroducerRange,

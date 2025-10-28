@@ -2361,6 +2361,10 @@ void StmtPrinter::VisitLambdaExpr(LambdaExpr *Node) {
       OS << C->getCapturedVar()->getName();
       break;
 
+    case LCK_Mutable:
+      OS << "mutable " << C->getCapturedVar()->getName();
+      break;
+
     case LCK_ByCopy:
       OS << C->getCapturedVar()->getName();
       break;

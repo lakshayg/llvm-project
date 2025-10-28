@@ -36,7 +36,7 @@ enum LambdaCaptureKind {
   LCK_ByCopy, ///< Capturing by copy (a.k.a., by value)
   LCK_ByRef,  ///< Capturing by reference
   LCK_VLAType, ///< Capturing variable-length array type
-  LCK_Mutable = LCK_ByCopy ///< EXPERIMENT: Mutable capture (aliased to ByCopy for now)
+  LCK_Mutable ///< EXPERIMENT: Capturing by copy with mutable field
 };
 
 } // end namespace clang

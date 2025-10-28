@@ -7328,6 +7328,7 @@ void ASTRecordWriter::AddCXXDefinitionData(const CXXRecordDecl *D) {
       case LCK_This:
       case LCK_VLAType:
         break;
+      case LCK_Mutable:
       case LCK_ByCopy:
       case LCK_ByRef:
         ValueDecl *Var =

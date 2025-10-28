@@ -18988,6 +18988,9 @@ static bool captureInBlock(BlockScopeInfo *BSI, ValueDecl *Var,
                            SourceLocation Loc, const bool BuildAndDiagnose,
                            QualType &CaptureType, QualType &DeclRefType,
                            const bool Nested, Sema &S, bool Invalid) {
+  // EXPERIMENT: Assert to verify this function is never called during our testing.
+  // Remove this assertion once we confirm blocks are only for ObjC++.
+  assert(false && "captureInBlock should not be called during lambda testing");
   bool ByRef = false;
 
   // Blocks are not allowed to capture arrays, excepting OpenCL.
@@ -19046,7 +19049,7 @@ static bool captureInBlock(BlockScopeInfo *BSI, ValueDecl *Var,
   // Actually capture the variable.
   if (BuildAndDiagnose)
     BSI->addCapture(Var, HasBlocksAttr, ByRef, Nested, Loc, SourceLocation(),
-                    CaptureType, Invalid);
+                    CaptureType, Invalid, /*Mutable*/false);
 
   return !Invalid;
 }
@@ -19057,6 +19060,7 @@ static bool captureInCapturedRegion(
     const bool BuildAndDiagnose, QualType &CaptureType, QualType &DeclRefType,
     const bool RefersToCapturedVariable, TryCaptureKind Kind, bool IsTopScope,
     Sema &S, bool Invalid) {
+  assert(false && "captureInCapturedRegion is only relevant for ObjC");
   // By default, capture variables by reference.
   bool ByRef = true;
   if (IsTopScope && Kind != TryCaptureKind::Implicit) {
@@ -19086,7 +19090,7 @@ static bool captureInCapturedRegion(
   // Actually capture the variable.
   if (BuildAndDiagnose)
     RSI->addCapture(Var, /*isBlock*/ false, ByRef, RefersToCapturedVariable,
-                    Loc, SourceLocation(), CaptureType, Invalid);
+                    Loc, SourceLocation(), CaptureType, Invalid, /*Mutable*/false);
 
   return !Invalid;
 }
@@ -19200,7 +19204,7 @@ static bool captureInLambda(LambdaScopeInfo *LSI, ValueDecl *Var,
   // Add the capture.
   if (BuildAndDiagnose)
     LSI->addCapture(Var, /*isBlock=*/false, ByRef, RefersToCapturedVariable,
-                    Loc, EllipsisLoc, CaptureType, Invalid);
+                    Loc, EllipsisLoc, CaptureType, Invalid, /*Mutable*/false);
 
   return !Invalid;
 }

@@ -2065,6 +2065,7 @@ void ASTDeclReader::ReadCXXDefinitionData(
             Capture(Loc, IsImplicit, Kind, nullptr, SourceLocation());
         ToCapture++;
         break;
+      case LCK_Mutable:
       case LCK_ByCopy:
       case LCK_ByRef:
         auto *Var = readDeclAs<ValueDecl>();

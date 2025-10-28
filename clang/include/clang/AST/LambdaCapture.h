@@ -36,17 +36,24 @@ class LambdaCapture {
 
     /// Flag used by the Capture class to distinguish between a capture
     /// of '*this' and a capture of a VLA type.
-    Capture_This = 0x04
+    Capture_This = 0x04,
+
+    /// EXPERIMENT: Flag used by the Capture class to indicate that the
+    /// given capture is mutable (allows modification in const call operator).
+    Capture_Mutable = 0x08
   };
 
-  // Decl could represent:
+  // Var could represent:
   // - a VarDecl* that represents the variable that was captured or the
   //   init-capture.
   // - or, is a nullptr and Capture_This is set in Bits if this represents a
   //   capture of '*this' by value or reference.
   // - or, is a nullptr and Capture_This is not set in Bits if this represents
   //   a capture of a VLA type.
-  llvm::PointerIntPair<Decl*, 3> DeclAndBits;
+  Decl *Var;
+
+  /// Bitmask of Capture_* flags.
+  uint8_t Bits;
 
   SourceLocation Loc;
   SourceLocation EllipsisLoc;
@@ -80,20 +87,18 @@ public:
   /// Determine whether this capture handles the C++ \c this
   /// pointer.
   bool capturesThis() const {
-    return DeclAndBits.getPointer() == nullptr &&
-          (DeclAndBits.getInt() & Capture_This);
+    return Var == nullptr && (Bits & Capture_This);
   }
 
   /// Determine whether this capture handles a variable.
   bool capturesVariable() const {
-    return isa_and_nonnull<ValueDecl>(DeclAndBits.getPointer());
+    return isa_and_nonnull<ValueDecl>(Var);
   }
 
   /// Determine whether this captures a variable length array bound
   /// expression.
   bool capturesVLAType() const {
-    return DeclAndBits.getPointer() == nullptr &&
-           !(DeclAndBits.getInt() & Capture_This);
+    return Var == nullptr && !(Bits & Capture_This);
   }
 
   /// Retrieve the declaration of the local variable being
@@ -103,13 +108,13 @@ public:
   /// (other than a capture of \c this).
   ValueDecl *getCapturedVar() const {
     assert(capturesVariable() && "No variable available for capture");
-    return static_cast<ValueDecl *>(DeclAndBits.getPointer());
+    return static_cast<ValueDecl *>(Var);
   }
 
   /// Determine whether this was an implicit capture (not
   /// written between the square brackets introducing the lambda).
   bool isImplicit() const {
-    return DeclAndBits.getInt() & Capture_Implicit;
+    return Bits & Capture_Implicit;
   }
 
   /// Determine whether this was an explicit capture (written
