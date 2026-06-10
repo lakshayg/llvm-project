@@ -841,6 +841,7 @@ bool Parser::ParseLambdaIntroducer(LambdaIntroducer &Intro,
 
     // Parse capture.
     LambdaCaptureKind Kind = LCK_ByCopy;
+    LambdaCaptureQualifier Qualifier = LCQ_None;
     LambdaCaptureInitKind InitKind = LambdaCaptureInitKind::NoInit;
     SourceLocation Loc;
     IdentifierInfo *Id = nullptr;
@@ -872,9 +873,21 @@ bool Parser::ParseLambdaIntroducer(LambdaIntroducer &Intro,
           [&] { Diag(Tok.getLocation(), diag::err_capture_default_first); },
           LambdaIntroducerTentativeParse::Incomplete);
     } else {
+      // P2034: an optional `mutable` qualifier may precede a by-copy capture.
+      if (Tok.is(tok::kw_mutable)) {
+        Qualifier = LCQ_Mutable;
+        Diag(Tok, getLangOpts().CPlusPlus29
+                      ? diag::warn_cxx26_compat_mutable_capture
+                      : diag::ext_p2034_mutable_capture);
+        ConsumeToken();
+      }
+
       TryConsumeToken(tok::ellipsis, EllipsisLocs[0]);
 
       if (Tok.is(tok::amp)) {
+        // `mutable` references do not exist (P2034); reject `[mutable& x]`.
+        if (Qualifier == LCQ_Mutable)
+          Diag(Tok.getLocation(), diag::err_lambda_capture_mutable_reference);
         Kind = LCK_ByRef;
         ConsumeToken();
 
@@ -1072,7 +1085,7 @@ bool Parser::ParseLambdaIntroducer(LambdaIntroducer &Intro,
 
     SourceLocation LocEnd = PrevTokLocation;
 
-    Intro.addCapture(Kind, Loc, Id, EllipsisLoc, InitKind, Init,
+    Intro.addCapture(Kind, Qualifier, Loc, Id, EllipsisLoc, InitKind, Init,
                      InitCaptureType, SourceRange(LocStart, LocEnd));
   }
 

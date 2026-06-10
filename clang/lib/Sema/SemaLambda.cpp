@@ -915,11 +915,13 @@ VarDecl *Sema::createLambdaInitCaptureVarDecl(
   return NewVD;
 }
 
-void Sema::addInitCapture(LambdaScopeInfo *LSI, VarDecl *Var, bool ByRef) {
+void Sema::addInitCapture(LambdaScopeInfo *LSI, VarDecl *Var,
+                          LambdaCaptureKind Kind,
+                          LambdaCaptureQualifier Qualifier) {
   assert(Var->isInitCapture() && "init capture flag should be set");
-  LSI->addCapture(Var, /*isBlock=*/false, ByRef,
+  LSI->addCapture(Var, /*isBlock=*/false, /*isByref=*/Kind == LCK_ByRef,
                   /*isNested=*/false, Var->getLocation(), SourceLocation(),
-                  Var->getType(), /*Invalid=*/false);
+                  Var->getType(), /*Invalid=*/false, Qualifier);
 }
 
 // Unlike getCurLambda, getCurrentLambdaScopeUnsafe doesn't
@@ -1369,12 +1371,12 @@ void Sema::ActOnLambdaExpressionAfterIntroducer(LambdaIntroducer &Intro,
     }
 
     if (C->Init.isUsable()) {
-      addInitCapture(LSI, cast<VarDecl>(Var), C->Kind == LCK_ByRef);
+      addInitCapture(LSI, cast<VarDecl>(Var), C->Kind, C->Qualifier);
     } else {
       TryCaptureKind Kind = C->Kind == LCK_ByRef
                                 ? TryCaptureKind::ExplicitByRef
                                 : TryCaptureKind::ExplicitByVal;
-      tryCaptureVariable(Var, C->Loc, Kind, EllipsisLoc);
+      tryCaptureVariable(Var, C->Loc, Kind, EllipsisLoc, C->Qualifier);
     }
     if (!LSI->Captures.empty())
       LSI->ExplicitCaptureRanges[LSI->Captures.size() - 1] = C->ExplicitRange;
@@ -2099,7 +2101,7 @@ FieldDecl *Sema::BuildCaptureField(RecordDecl *RD,
   FieldDecl *Field =
       FieldDecl::Create(Context, RD, /*StartLoc=*/Loc, /*IdLoc=*/Loc,
                         /*Id=*/nullptr, FieldType, TSI, /*BW=*/nullptr,
-                        /*Mutable=*/false, ICIS_NoInit);
+                        /*Mutable=*/Capture.isMutableCapture(), ICIS_NoInit);
   // If the variable being captured has an invalid type, mark the class as
   // invalid as well.
   if (!FieldType->isDependentType()) {
@@ -2262,7 +2264,7 @@ ExprResult Sema::BuildLambdaExpr(SourceLocation StartLoc,
         ValueDecl *Var = From.getVariable();
         LambdaCaptureKind Kind = From.isCopyCapture() ? LCK_ByCopy : LCK_ByRef;
         return LambdaCapture(From.getLocation(), IsImplicit, Kind, Var,
-                             From.getEllipsisLoc());
+                             From.getEllipsisLoc(), From.getCaptureQualifier());
       }
     }();
 

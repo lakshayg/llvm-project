@@ -2391,6 +2391,11 @@ void StmtPrinter::VisitLambdaExpr(LambdaExpr *Node) {
       break;
 
     case LCK_ByCopy:
+      // P2034: print an explicit const/mutable capture qualifier.
+      if (C->isMutableCapture())
+        OS << "mutable ";
+      else if (C->isConstCapture())
+        OS << "const ";
       OS << C->getCapturedVar()->getName();
       break;
 

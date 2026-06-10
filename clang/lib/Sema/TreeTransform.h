@@ -15976,7 +15976,8 @@ TreeTransform<Derived>::TransformLambdaExpr(LambdaExpr *E) {
           break;
         }
         NewVDs.push_back(NewVD);
-        getSema().addInitCapture(LSI, NewVD, C->getCaptureKind() == LCK_ByRef);
+        getSema().addInitCapture(LSI, NewVD, C->getCaptureKind(),
+                                 C->getCaptureQualifier());
         // Cases we want to tackle:
         //   ([C(Pack)] {}, ...)
         // But rule out cases e.g.
@@ -16000,6 +16001,7 @@ TreeTransform<Derived>::TransformLambdaExpr(LambdaExpr *E) {
                           : C->getCaptureKind() == LCK_ByCopy
                               ? TryCaptureKind::ExplicitByVal
                               : TryCaptureKind::ExplicitByRef;
+    LambdaCaptureQualifier Qualifier = C->getCaptureQualifier();
     SourceLocation EllipsisLoc;
     if (C->isPackExpansion()) {
       UnexpandedParameterPack Unexpanded(C->getCapturedVar(), C->getLocation());
@@ -16029,7 +16031,8 @@ TreeTransform<Derived>::TransformLambdaExpr(LambdaExpr *E) {
           }
 
           // Capture the transformed variable.
-          getSema().tryCaptureVariable(CapturedVar, C->getLocation(), Kind);
+          getSema().tryCaptureVariable(CapturedVar, C->getLocation(), Kind,
+                                       SourceLocation(), Qualifier);
         }
 
         // FIXME: Retain a pack expansion if RetainExpansion is true.
@@ -16055,7 +16058,7 @@ TreeTransform<Derived>::TransformLambdaExpr(LambdaExpr *E) {
 
     // Capture the transformed variable.
     getSema().tryCaptureVariable(CapturedVar, C->getLocation(), Kind,
-                                 EllipsisLoc);
+                                 EllipsisLoc, Qualifier);
   }
   getSema().finishLambdaExplicitCaptures(LSI);
 

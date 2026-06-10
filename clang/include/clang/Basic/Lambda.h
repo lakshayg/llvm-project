@@ -38,6 +38,16 @@ enum LambdaCaptureKind {
   LCK_VLAType ///< Capturing variable-length array type
 };
 
+/// The qualifier applied to an individual lambda capture (P2034).
+///
+/// This is orthogonal to LambdaCaptureKind: a capture has a kind (by copy,
+/// by reference, ...) and, independently, an optional const/mutable qualifier.
+enum LambdaCaptureQualifier {
+  LCQ_None,    ///< No explicit qualifier.
+  LCQ_Const,   ///< The capture was qualified with \c const.
+  LCQ_Mutable  ///< The capture was qualified with \c mutable.
+};
+
 } // end namespace clang
 
 #endif // LLVM_CLANG_BASIC_LAMBDA_H

@@ -1240,8 +1240,10 @@ CXXConstructExpr::CXXConstructExpr(StmtClass SC, EmptyShell Empty,
 
 LambdaCapture::LambdaCapture(SourceLocation Loc, bool Implicit,
                              LambdaCaptureKind Kind, ValueDecl *Var,
-                             SourceLocation EllipsisLoc)
-    : DeclAndBits(Var, 0), Loc(Loc), EllipsisLoc(EllipsisLoc) {
+                             SourceLocation EllipsisLoc,
+                             LambdaCaptureQualifier Qualifier)
+    : DeclAndBits(Var, 0), Qualifier(Qualifier), Loc(Loc),
+      EllipsisLoc(EllipsisLoc) {
   unsigned Bits = 0;
   if (Implicit)
     Bits |= Capture_Implicit;

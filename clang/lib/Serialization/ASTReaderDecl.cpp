@@ -2057,6 +2057,8 @@ void ASTDeclReader::ReadCXXDefinitionData(
       bool IsImplicit = CaptureBits.getNextBit();
       auto Kind =
           static_cast<LambdaCaptureKind>(CaptureBits.getNextBits(/*Width=*/3));
+      auto Qualifier = static_cast<LambdaCaptureQualifier>(
+          CaptureBits.getNextBits(/*Width=*/2));
       switch (Kind) {
       case LCK_StarThis:
       case LCK_This:
@@ -2069,7 +2071,8 @@ void ASTDeclReader::ReadCXXDefinitionData(
       case LCK_ByRef:
         auto *Var = readDeclAs<ValueDecl>();
         SourceLocation EllipsisLoc = readSourceLocation();
-        new (ToCapture) Capture(Loc, IsImplicit, Kind, Var, EllipsisLoc);
+        new (ToCapture)
+            Capture(Loc, IsImplicit, Kind, Var, EllipsisLoc, Qualifier);
         ToCapture++;
         break;
       }

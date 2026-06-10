@@ -7490,6 +7490,7 @@ void ASTRecordWriter::AddCXXDefinitionData(const CXXRecordDecl *D) {
       BitsPacker CaptureBits;
       CaptureBits.addBit(Capture.isImplicit());
       CaptureBits.addBits(Capture.getCaptureKind(), /*Width=*/3);
+      CaptureBits.addBits(Capture.getCaptureQualifier(), /*Width=*/2);
       Record->push_back(CaptureBits);
 
       switch (Capture.getCaptureKind()) {
