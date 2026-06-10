@@ -1099,11 +1099,13 @@ static void tryConsumeLambdaSpecifierToken(Parser &P,
                                            SourceLocation &StaticLoc,
                                            SourceLocation &ConstexprLoc,
                                            SourceLocation &ConstevalLoc,
+                                           SourceLocation &ConstLoc,
                                            SourceLocation &DeclEndLoc) {
   assert(MutableLoc.isInvalid());
   assert(StaticLoc.isInvalid());
   assert(ConstexprLoc.isInvalid());
   assert(ConstevalLoc.isInvalid());
+  assert(ConstLoc.isInvalid());
   // Consume constexpr-opt mutable-opt in any sequence, and set the DeclEndLoc
   // to the final of those locations. Emit an error if we have multiple
   // copies of those keywords and recover.
@@ -1133,6 +1135,16 @@ static void tryConsumeLambdaSpecifierToken(Parser &P,
       break;
     case tok::kw_consteval:
       ConsumeLocation(ConstevalLoc, 3);
+      break;
+    case tok::kw_const:
+      // P2034: an explicit 'const' lambda-specifier. It has no additional
+      // effect (the call operator is already const unless mutable/static),
+      // but it may be spelled.
+      if (ConstLoc.isInvalid())
+        P.Diag(P.getCurToken(), P.getLangOpts().CPlusPlus29
+                                    ? diag::warn_cxx26_compat_const_lambda_specifier
+                                    : diag::ext_p2034_const_lambda_specifier);
+      ConsumeLocation(ConstLoc, 4);
       break;
     default:
       return;
@@ -1201,6 +1213,30 @@ static void DiagnoseStaticSpecifierRestrictions(Parser &P,
     P.Diag(StaticLoc, diag::err_static_mutable_lambda);
   if (Intro.hasLambdaCapture()) {
     P.Diag(StaticLoc, diag::err_static_lambda_captures);
+  }
+}
+
+// [expr.prim.lambda.general] p4 (as amended by P2034): the lambda-specifier-seq
+// shall contain at most one of const, mutable, or static, and a lambda with an
+// explicit object parameter shall not be const.
+static void DiagnoseConstSpecifierRestrictions(
+    Parser &P, SourceLocation ConstLoc, SourceLocation MutableLoc,
+    SourceLocation StaticLoc,
+    ArrayRef<DeclaratorChunk::ParamInfo> ParamInfo) {
+  if (ConstLoc.isInvalid())
+    return;
+
+  if (MutableLoc.isValid())
+    P.Diag(ConstLoc, diag::err_lambda_const_conflicting_specifier) << /*mutable=*/0;
+  if (StaticLoc.isValid())
+    P.Diag(ConstLoc, diag::err_lambda_const_conflicting_specifier) << /*static=*/1;
+
+  for (const DeclaratorChunk::ParamInfo &Param : ParamInfo) {
+    if (const auto *PVD = dyn_cast_or_null<ParmVarDecl>(Param.Param);
+        PVD && PVD->isExplicitObjectParameter()) {
+      P.Diag(ConstLoc, diag::err_lambda_explicit_object_const);
+      break;
+    }
   }
 }
 
@@ -1352,7 +1388,7 @@ ExprResult Parser::ParseLambdaExpressionAfterIntroducer(
   }
 
   HasSpecifiers =
-      Tok.isOneOf(tok::kw_mutable, tok::arrow, tok::kw___attribute,
+      Tok.isOneOf(tok::kw_mutable, tok::kw_const, tok::arrow, tok::kw___attribute,
                   tok::kw_constexpr, tok::kw_consteval, tok::kw_static,
                   tok::kw___private, tok::kw___global, tok::kw___local,
                   tok::kw___constant, tok::kw___generic, tok::kw_groupshared,
@@ -1378,11 +1414,14 @@ ExprResult Parser::ParseLambdaExpressionAfterIntroducer(
     SourceLocation ConstexprLoc;
     SourceLocation ConstevalLoc;
     SourceLocation StaticLoc;
+    SourceLocation ConstLoc;
 
     tryConsumeLambdaSpecifierToken(*this, MutableLoc, StaticLoc, ConstexprLoc,
-                                   ConstevalLoc, DeclEndLoc);
+                                   ConstevalLoc, ConstLoc, DeclEndLoc);
 
     DiagnoseStaticSpecifierRestrictions(*this, StaticLoc, MutableLoc, Intro);
+    DiagnoseConstSpecifierRestrictions(*this, ConstLoc, MutableLoc, StaticLoc,
+                                       ParamInfo);
 
     addStaticToLambdaDeclSpecifier(*this, StaticLoc, DS);
     addConstexprToLambdaDeclSpecifier(*this, ConstexprLoc, DS);

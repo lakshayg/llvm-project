@@ -1122,8 +1122,19 @@ def ext_lambda : ExtWarn<"lambdas are a %select{C++11|clang HLSL}0 extension">,
 def ext_hlsl_lambda : ExtWarn<ext_lambda.Summary>,
   InGroup<HLSLExtension>;
 def err_lambda_decl_specifier_repeated : Error<
-  "%select{'mutable'|'static'|'constexpr'|'consteval'}0 cannot "
+  "%select{'mutable'|'static'|'constexpr'|'consteval'|'const'}0 cannot "
   "appear multiple times in a lambda declarator">;
+def ext_p2034_const_lambda_specifier : ExtWarn<
+  "an explicit 'const' specifier on a lambda is a C++29 extension">,
+  InGroup<CXX29>;
+def warn_cxx26_compat_const_lambda_specifier : Warning<
+  "an explicit 'const' specifier on a lambda is incompatible with C++ "
+  "standards before C++29">,
+  InGroup<CXXPre29Compat>, DefaultIgnore;
+def err_lambda_const_conflicting_specifier : Error<
+  "a lambda cannot be both 'const' and %select{'mutable'|'static'}0">;
+def err_lambda_explicit_object_const : Error<
+  "a lambda with an explicit object parameter cannot be 'const'">;
 def err_lambda_capture_misplaced_ellipsis : Error<
   "ellipsis in pack %select{|init-}0capture must appear %select{after|before}0 "
   "the name of the capture">;
