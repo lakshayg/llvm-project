@@ -412,6 +412,11 @@ def CXXPre26CompatPedantic :
   DiagGroup<"pre-c++26-compat-pedantic", [CXXPre26Compat]>;
 def : DiagGroup<"pre-c++2c-compat", [CXXPre26Compat]>;
 def : DiagGroup<"pre-c++2c-compat-pedantic", [CXXPre26CompatPedantic]>;
+def CXXPre29Compat : DiagGroup<"pre-c++29-compat">;
+def CXXPre29CompatPedantic :
+  DiagGroup<"pre-c++29-compat-pedantic", [CXXPre29Compat]>;
+def : DiagGroup<"pre-c++2d-compat", [CXXPre29Compat]>;
+def : DiagGroup<"pre-c++2d-compat-pedantic", [CXXPre29CompatPedantic]>;
 
 def CXX98CompatBindToTemporaryCopy :
   DiagGroup<"c++98-compat-bind-to-temporary-copy">;
@@ -427,7 +432,8 @@ def CXX98Compat : DiagGroup<"c++98-compat",
                              CXXPre17Compat,
                              CXXPre20Compat,
                              CXXPre23Compat,
-                             CXXPre26Compat]>;
+                             CXXPre26Compat,
+                             CXXPre29Compat]>;
 // Warnings for C++11 features which are Extensions in C++98 mode.
 def CXX98CompatPedantic : DiagGroup<"c++98-compat-pedantic",
                                     [CXX98Compat,
@@ -437,7 +443,8 @@ def CXX98CompatPedantic : DiagGroup<"c++98-compat-pedantic",
                                      CXXPre17CompatPedantic,
                                      CXXPre20CompatPedantic,
                                      CXXPre23CompatPedantic,
-                                     CXXPre26CompatPedantic]>;
+                                     CXXPre26CompatPedantic,
+                                     CXXPre29CompatPedantic]>;
 
 def CXX11NarrowingConstReference : DiagGroup<"c++11-narrowing-const-reference">;
 def CXX11Narrowing : DiagGroup<"c++11-narrowing", [CXX11NarrowingConstReference]>;
@@ -481,7 +488,8 @@ def CXX11Compat : DiagGroup<"c++11-compat",
                              CXXPre17Compat,
                              CXXPre20Compat,
                              CXXPre23Compat,
-                             CXXPre26Compat]>;
+                             CXXPre26Compat,
+                             CXXPre29Compat]>;
 def : DiagGroup<"c++0x-compat", [CXX11Compat]>;
 def CXX11CompatPedantic : DiagGroup<"c++11-compat-pedantic",
                                     [CXX11Compat,
@@ -489,44 +497,55 @@ def CXX11CompatPedantic : DiagGroup<"c++11-compat-pedantic",
                                      CXXPre17CompatPedantic,
                                      CXXPre20CompatPedantic,
                                      CXXPre23CompatPedantic,
-                                     CXXPre26CompatPedantic]>;
+                                     CXXPre26CompatPedantic,
+                                     CXXPre29CompatPedantic]>;
 
 def CXX14Compat : DiagGroup<"c++14-compat", [CXXPre17Compat,
                                              CXXPre20Compat,
                                              CXXPre23Compat,
-                                             CXXPre26Compat]>;
+                                             CXXPre26Compat,
+                                             CXXPre29Compat]>;
 def CXX14CompatPedantic : DiagGroup<"c++14-compat-pedantic",
                                     [CXX14Compat,
                                      CXXPre17CompatPedantic,
                                      CXXPre20CompatPedantic,
                                      CXXPre23CompatPedantic,
-                                     CXXPre26CompatPedantic]>;
+                                     CXXPre26CompatPedantic,
+                                     CXXPre29CompatPedantic]>;
 
 def CXX17Compat : DiagGroup<"c++17-compat", [DeprecatedRegister,
                                              DeprecatedIncrementBool,
                                              CXX17CompatMangling,
                                              CXXPre20Compat,
                                              CXXPre23Compat,
-                                             CXXPre26Compat]>;
+                                             CXXPre26Compat,
+                                             CXXPre29Compat]>;
 def CXX17CompatPedantic : DiagGroup<"c++17-compat-pedantic",
                                     [CXX17Compat,
                                      CXXPre20CompatPedantic,
                                      CXXPre23CompatPedantic,
-                                     CXXPre26CompatPedantic]>;
+                                     CXXPre26CompatPedantic,
+                                     CXXPre29CompatPedantic]>;
 def : DiagGroup<"c++1z-compat", [CXX17Compat]>;
 
 def CXX20Compat : DiagGroup<"c++20-compat", [CXXPre23Compat,
-                                             CXXPre26Compat]>;
+                                             CXXPre26Compat,
+                                             CXXPre29Compat]>;
 def CXX20CompatPedantic : DiagGroup<"c++20-compat-pedantic",
                                     [CXX20Compat,
                                      CXXPre23CompatPedantic,
-                                     CXXPre26CompatPedantic]>;
+                                     CXXPre26CompatPedantic,
+                                     CXXPre29CompatPedantic]>;
 def : DiagGroup<"c++2a-compat", [CXX20Compat]>;
 def : DiagGroup<"c++2a-compat-pedantic", [CXX20CompatPedantic]>;
 
-def CXX23Compat : DiagGroup<"c++23-compat", [CXXPre26Compat]>;
+def CXX23Compat : DiagGroup<"c++23-compat", [CXXPre26Compat,
+                                             CXXPre29Compat]>;
 
-def CXX26Compat : DiagGroup<"c++2c-compat", [DeleteIncomplete]>;
+def CXX26Compat : DiagGroup<"c++2c-compat", [DeleteIncomplete,
+                                             CXXPre29Compat]>;
+
+def CXX29Compat : DiagGroup<"c++2d-compat">;
 
 def ExitTimeDestructors : DiagGroup<"exit-time-destructors">;
 def FlexibleArrayExtensions : DiagGroup<"flexible-array-extensions">;
@@ -1549,12 +1568,17 @@ def CXX23 : DiagGroup<"c++23-extensions", [CXX23AttrsOnLambda]>;
 // earlier C++ versions.
 def CXX26 : DiagGroup<"c++26-extensions">;
 
+// A warning group for warnings about using C++29 features as extensions in
+// earlier C++ versions.
+def CXX29 : DiagGroup<"c++29-extensions">;
+
 def : DiagGroup<"c++0x-extensions", [CXX11]>;
 def : DiagGroup<"c++1y-extensions", [CXX14]>;
 def : DiagGroup<"c++1z-extensions", [CXX17]>;
 def : DiagGroup<"c++2a-extensions", [CXX20]>;
 def : DiagGroup<"c++2b-extensions", [CXX23]>;
 def : DiagGroup<"c++2c-extensions", [CXX26]>;
+def : DiagGroup<"c++2d-extensions", [CXX29]>;
 
 def DelegatingCtorCycles :
   DiagGroup<"delegating-ctor-cycles">;
