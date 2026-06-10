@@ -919,9 +919,15 @@ void Sema::addInitCapture(LambdaScopeInfo *LSI, VarDecl *Var,
                           LambdaCaptureKind Kind,
                           LambdaCaptureQualifier Qualifier) {
   assert(Var->isInitCapture() && "init capture flag should be set");
+  // P2034: the init-capture type is deduced as if by `auto` (so any top-level
+  // const is already stripped); a `const` capture then adds const back, giving
+  // a genuinely const member of type `const remove_reference_t<T>`.
+  QualType CaptureType = Var->getType();
+  if (Qualifier == LCQ_Const)
+    CaptureType.addConst();
   LSI->addCapture(Var, /*isBlock=*/false, /*isByref=*/Kind == LCK_ByRef,
                   /*isNested=*/false, Var->getLocation(), SourceLocation(),
-                  Var->getType(), /*Invalid=*/false, Qualifier);
+                  CaptureType, /*Invalid=*/false, Qualifier);
 }
 
 // Unlike getCurLambda, getCurrentLambdaScopeUnsafe doesn't
@@ -2094,7 +2100,10 @@ FieldDecl *Sema::BuildCaptureField(RecordDecl *RD,
 
   // FIXME: Should we really be doing this? A null TypeSourceInfo seems more
   // appropriate, at least for an implicit capture.
-  if (!TSI)
+  // P2034: for a `const` init-capture the field type is const-qualified
+  // (FieldType) while the init-capture variable's TypeSourceInfo is not, so
+  // rebuild trivial source info to match the const member type.
+  if (!TSI || Capture.isConstCapture())
     TSI = Context.getTrivialTypeSourceInfo(FieldType, Loc);
 
   // Build the non-static data member.

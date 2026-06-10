@@ -14065,6 +14065,16 @@ static NonConstCaptureKind isReferenceToNonConstCapture(Sema &S, Expr *E) {
   // Unless we have an init-capture, we've gone one step too far.
   if (!Var->isInitCapture())
     DC = Prev;
+
+  // P2034: if the const-ness comes from an explicit `const` capture rather than
+  // from the lambda being non-mutable, the "non-mutable lambda" hint is
+  // misleading (adding `mutable` would not help), so report it as an ordinary
+  // assignment to a const-qualified object instead.
+  if (sema::LambdaScopeInfo *LSI = S.getCurLambda();
+      LSI && LSI->CaptureMap.count(Var) &&
+      LSI->getCapture(Var).isConstCapture())
+    return NCCK_None;
+
   return (isa<BlockDecl>(DC) ? NCCK_Block : NCCK_Lambda);
 }
 
@@ -19603,6 +19613,12 @@ static bool captureInLambda(LambdaScopeInfo *LSI, ValueDecl *Var,
       CaptureType =
           S.Context.getQualifiedType(CaptureType.getUnqualifiedType(), Quals);
     }
+
+    // P2034: a `const` by-copy capture is a genuinely const member, regardless
+    // of whether the call operator is const. This also makes body references to
+    // the capture const (DeclRefType is derived from CaptureType below).
+    if (Qualifier == LCQ_Const)
+      CaptureType.addConst();
 
     // Forbid the lambda copy-capture of autoreleasing variables.
     if (!Invalid &&

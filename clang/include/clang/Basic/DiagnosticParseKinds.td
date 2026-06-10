@@ -1111,6 +1111,12 @@ def ext_p2034_mutable_capture : ExtWarn<
 def warn_cxx26_compat_mutable_capture : Warning<
   "mutable lambda captures are incompatible with C++ standards before C++29">,
   InGroup<CXXPre29Compat>, DefaultIgnore;
+def ext_p2034_const_capture : ExtWarn<
+  "const lambda captures are a C++29 extension">,
+  InGroup<CXX29>;
+def warn_cxx26_compat_const_capture : Warning<
+  "const lambda captures are incompatible with C++ standards before C++29">,
+  InGroup<CXXPre29Compat>, DefaultIgnore;
 def err_expected_capture : Error<
   "expected variable name or 'this' in lambda capture list">;
 def err_expected_lambda_body : Error<"expected body of lambda expression">;

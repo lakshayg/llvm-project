@@ -873,12 +873,20 @@ bool Parser::ParseLambdaIntroducer(LambdaIntroducer &Intro,
           [&] { Diag(Tok.getLocation(), diag::err_capture_default_first); },
           LambdaIntroducerTentativeParse::Incomplete);
     } else {
-      // P2034: an optional `mutable` qualifier may precede a by-copy capture.
+      // P2034: an optional `const`/`mutable` qualifier may precede a by-copy
+      // capture. `const&` is the separate const-reference form, so `const` is
+      // only a by-copy qualifier here when not immediately followed by `&`.
       if (Tok.is(tok::kw_mutable)) {
         Qualifier = LCQ_Mutable;
         Diag(Tok, getLangOpts().CPlusPlus29
                       ? diag::warn_cxx26_compat_mutable_capture
                       : diag::ext_p2034_mutable_capture);
+        ConsumeToken();
+      } else if (Tok.is(tok::kw_const) && NextToken().isNot(tok::amp)) {
+        Qualifier = LCQ_Const;
+        Diag(Tok, getLangOpts().CPlusPlus29
+                      ? diag::warn_cxx26_compat_const_capture
+                      : diag::ext_p2034_const_capture);
         ConsumeToken();
       }
 
