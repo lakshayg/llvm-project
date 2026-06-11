@@ -1126,6 +1126,9 @@ void Sema::ActOnLambdaExpressionAfterIntroducer(LambdaIntroducer &Intro,
     LSI->ImpCaptureStyle = LambdaScopeInfo::ImpCap_LambdaByval;
   else if (Intro.Default == LCD_ByRef)
     LSI->ImpCaptureStyle = LambdaScopeInfo::ImpCap_LambdaByref;
+  // P2034: a qualified capture-default applies its qualifier to every
+  // implicitly-captured entity.
+  LSI->ImpCaptureQualifier = Intro.DefaultQualifier;
   LSI->CaptureDefaultLoc = Intro.DefaultLoc;
   LSI->IntroducerRange = Intro.Range;
   LSI->AfterParameterList = false;

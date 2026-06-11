@@ -717,6 +717,11 @@ public:
 
   ImplicitCaptureStyle ImpCaptureStyle;
 
+  /// P2034: the const/mutable qualifier applied by a qualified capture-default
+  /// (`[const =]`, `[mutable =]`, `[const&]`) to every implicitly-captured
+  /// entity. LCQ_None for an unqualified default or no default.
+  LambdaCaptureQualifier ImpCaptureQualifier = LCQ_None;
+
   CapturingScopeInfo(DiagnosticsEngine &Diag, ImplicitCaptureStyle Style)
       : FunctionScopeInfo(Diag), ImpCaptureStyle(Style) {}
 

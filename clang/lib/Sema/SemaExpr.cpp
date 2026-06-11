@@ -19557,14 +19557,14 @@ static bool captureInLambda(LambdaScopeInfo *LSI, ValueDecl *Var,
                             LambdaCaptureQualifier Qualifier) {
   // Determine whether we are capturing by reference or by value.
   bool ByRef = false;
-  // The const/mutable qualifier (P2034) only applies to the explicit capture
-  // at the innermost (top) scope; intervening captures are unqualified.
-  if (!(IsTopScope && Kind != TryCaptureKind::Implicit))
-    Qualifier = LCQ_None;
   if (IsTopScope && Kind != TryCaptureKind::Implicit) {
+    // Explicit per-capture: use the qualifier passed for this capture (P2034).
     ByRef = (Kind == TryCaptureKind::ExplicitByRef);
   } else {
+    // Implicit capture: take the kind and, for P2034, the qualifier from this
+    // scope's (possibly qualified) capture-default.
     ByRef = (LSI->ImpCaptureStyle == LambdaScopeInfo::ImpCap_LambdaByref);
+    Qualifier = LSI->ImpCaptureQualifier;
   }
 
   if (BuildAndDiagnose && S.Context.getTargetInfo().getTriple().isWasm() &&

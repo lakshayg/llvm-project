@@ -2907,6 +2907,9 @@ struct LambdaIntroducer {
   SourceRange Range;
   SourceLocation DefaultLoc;
   LambdaCaptureDefault Default = LCD_None;
+  // P2034: the const/mutable qualifier on a qualified capture-default
+  // (`[const =]`, `[mutable =]`, `[const&]`).
+  LambdaCaptureQualifier DefaultQualifier = LCQ_None;
   SmallVector<LambdaCapture, 4> Captures;
 
   LambdaIntroducer() = default;

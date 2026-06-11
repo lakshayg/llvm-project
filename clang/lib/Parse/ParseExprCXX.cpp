@@ -783,8 +783,47 @@ bool Parser::ParseLambdaIntroducer(LambdaIntroducer &Intro,
       Action();
   };
 
+  // P2034: a capture-default may be qualified with const/mutable: the copy
+  // defaults are spelled with an explicit '=' ([const =], [mutable =]), and the
+  // reference default as [const&]. These are distinguished from a qualified
+  // per-capture (e.g. [const x], [const& x], handled in the loop below) by the
+  // token following the qualifier: '=' or a '&' that ends the capture-default.
+  if (Tok.isOneOf(tok::kw_const, tok::kw_mutable)) {
+    bool IsConst = Tok.is(tok::kw_const);
+    const Token &Next = NextToken();
+    if (Next.is(tok::equal)) {
+      Intro.Default = LCD_ByCopy;
+      Intro.DefaultQualifier = IsConst ? LCQ_Const : LCQ_Mutable;
+      Diag(Tok, getLangOpts().CPlusPlus29
+                    ? (IsConst ? diag::warn_cxx26_compat_const_capture
+                               : diag::warn_cxx26_compat_mutable_capture)
+                    : (IsConst ? diag::ext_p2034_const_capture
+                               : diag::ext_p2034_mutable_capture));
+      ConsumeToken(); // qualifier
+      Intro.DefaultLoc = ConsumeToken(); // '='
+      First = false;
+      Tentative = nullptr;
+    } else if (Next.is(tok::amp) &&
+               (GetLookAheadToken(2).is(tok::comma) ||
+                GetLookAheadToken(2).is(tok::r_square))) {
+      // [const&] or the ill-formed [mutable&].
+      if (!IsConst)
+        Diag(Tok, diag::err_lambda_capture_mutable_reference);
+      Intro.Default = LCD_ByRef;
+      Intro.DefaultQualifier = LCQ_Const;
+      Diag(Tok, getLangOpts().CPlusPlus29 ? diag::warn_cxx26_compat_const_capture
+                                          : diag::ext_p2034_const_capture);
+      ConsumeToken(); // qualifier
+      Intro.DefaultLoc = ConsumeToken(); // '&'
+      First = false;
+      Tentative = nullptr;
+    }
+  }
+
   // Parse capture-default.
-  if (Tok.is(tok::amp) &&
+  if (Intro.Default != LCD_None) {
+    // Already parsed a qualified capture-default above.
+  } else if (Tok.is(tok::amp) &&
       (NextToken().is(tok::comma) || NextToken().is(tok::r_square))) {
     Intro.Default = LCD_ByRef;
     Intro.DefaultLoc = ConsumeToken();
