@@ -2385,6 +2385,9 @@ void StmtPrinter::VisitLambdaExpr(LambdaExpr *Node) {
       break;
 
     case LCK_ByRef:
+      // P2034: a `const&` capture.
+      if (C->isConstCapture())
+        OS << "const ";
       if (Node->getCaptureDefault() != LCD_ByRef || Node->isInitCapture(C))
         OS << '&';
       OS << C->getCapturedVar()->getName();

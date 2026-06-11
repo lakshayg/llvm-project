@@ -19587,6 +19587,12 @@ static bool captureInLambda(LambdaScopeInfo *LSI, ValueDecl *Var,
     // to do the former, while EDG does the latter. Core issue 1249 will
     // clarify, but for now we follow GCC because it's a more permissive and
     // easily defensible position.
+    //
+    // P2034: a `const&` capture views the referent as const within the body,
+    // independent of the call operator. The const is on the reference, so it
+    // applies the same way on a const or mutable lambda.
+    if (Qualifier == LCQ_Const)
+      DeclRefType.addConst();
     CaptureType = S.Context.getLValueReferenceType(DeclRefType);
   } else {
     // C++11 [expr.prim.lambda]p14:

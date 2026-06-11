@@ -919,12 +919,18 @@ void Sema::addInitCapture(LambdaScopeInfo *LSI, VarDecl *Var,
                           LambdaCaptureKind Kind,
                           LambdaCaptureQualifier Qualifier) {
   assert(Var->isInitCapture() && "init capture flag should be set");
-  // P2034: the init-capture type is deduced as if by `auto` (so any top-level
-  // const is already stripped); a `const` capture then adds const back, giving
-  // a genuinely const member of type `const remove_reference_t<T>`.
+  // P2034: the init-capture type is deduced as if by `auto`/`auto&`; a `const`
+  // capture then adds const to the (referent) type. For a by-copy capture this
+  // gives a `const remove_reference_t<T>` member; for a `const&` capture it
+  // gives a `const` lvalue reference.
   QualType CaptureType = Var->getType();
-  if (Qualifier == LCQ_Const)
-    CaptureType.addConst();
+  if (Qualifier == LCQ_Const) {
+    if (CaptureType->isReferenceType())
+      CaptureType = Context.getLValueReferenceType(
+          CaptureType.getNonReferenceType().withConst());
+    else
+      CaptureType.addConst();
+  }
   LSI->addCapture(Var, /*isBlock=*/false, /*isByref=*/Kind == LCK_ByRef,
                   /*isNested=*/false, Var->getLocation(), SourceLocation(),
                   CaptureType, /*Invalid=*/false, Qualifier);
