@@ -1190,6 +1190,11 @@ protected:
     LLVM_PREFERRED_TYPE(LambdaCaptureDefault)
     unsigned CaptureDefault : 2;
 
+    /// The const/mutable qualifier on the capture-default (P2034), a value of
+    /// type LambdaCaptureQualifier.
+    LLVM_PREFERRED_TYPE(LambdaCaptureQualifier)
+    unsigned CaptureDefaultQualifier : 2;
+
     /// Whether this lambda had an explicit parameter list vs. an
     /// implicit (and empty) parameter list.
     LLVM_PREFERRED_TYPE(bool)

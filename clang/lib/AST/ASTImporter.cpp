@@ -9030,7 +9030,8 @@ ExpectedStmt ASTNodeImporter::VisitLambdaExpr(LambdaExpr *E) {
     return std::move(Err);
 
   return LambdaExpr::Create(Importer.getToContext(), ToClass, ToIntroducerRange,
-                            E->getCaptureDefault(), ToCaptureDefaultLoc,
+                            E->getCaptureDefault(),
+                            E->getCaptureDefaultQualifier(), ToCaptureDefaultLoc,
                             E->hasExplicitParameters(),
                             E->hasExplicitResultType(), ToCaptureInits,
                             ToEndLoc, E->containsUnexpandedParameterPack());

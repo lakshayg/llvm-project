@@ -1281,6 +1281,7 @@ LambdaCaptureKind LambdaCapture::getCaptureKind() const {
 
 LambdaExpr::LambdaExpr(QualType T, SourceRange IntroducerRange,
                        LambdaCaptureDefault CaptureDefault,
+                       LambdaCaptureQualifier CaptureDefaultQualifier,
                        SourceLocation CaptureDefaultLoc, bool ExplicitParams,
                        bool ExplicitResultType, ArrayRef<Expr *> CaptureInits,
                        SourceLocation ClosingBrace,
@@ -1290,6 +1291,7 @@ LambdaExpr::LambdaExpr(QualType T, SourceRange IntroducerRange,
       ClosingBrace(ClosingBrace) {
   LambdaExprBits.NumCaptures = CaptureInits.size();
   LambdaExprBits.CaptureDefault = CaptureDefault;
+  LambdaExprBits.CaptureDefaultQualifier = CaptureDefaultQualifier;
   LambdaExprBits.ExplicitParams = ExplicitParams;
   LambdaExprBits.ExplicitResultType = ExplicitResultType;
 
@@ -1321,6 +1323,7 @@ LambdaExpr::LambdaExpr(EmptyShell Empty, unsigned NumCaptures)
 LambdaExpr *LambdaExpr::Create(const ASTContext &Context, CXXRecordDecl *Class,
                                SourceRange IntroducerRange,
                                LambdaCaptureDefault CaptureDefault,
+                               LambdaCaptureQualifier CaptureDefaultQualifier,
                                SourceLocation CaptureDefaultLoc,
                                bool ExplicitParams, bool ExplicitResultType,
                                ArrayRef<Expr *> CaptureInits,
@@ -1332,10 +1335,10 @@ LambdaExpr *LambdaExpr::Create(const ASTContext &Context, CXXRecordDecl *Class,
 
   unsigned Size = totalSizeToAlloc<Stmt *>(CaptureInits.size() + 1);
   void *Mem = Context.Allocate(Size);
-  return new (Mem)
-      LambdaExpr(T, IntroducerRange, CaptureDefault, CaptureDefaultLoc,
-                 ExplicitParams, ExplicitResultType, CaptureInits, ClosingBrace,
-                 ContainsUnexpandedParameterPack);
+  return new (Mem) LambdaExpr(T, IntroducerRange, CaptureDefault,
+                              CaptureDefaultQualifier, CaptureDefaultLoc,
+                              ExplicitParams, ExplicitResultType, CaptureInits,
+                              ClosingBrace, ContainsUnexpandedParameterPack);
 }
 
 LambdaExpr *LambdaExpr::CreateDeserialized(const ASTContext &C,

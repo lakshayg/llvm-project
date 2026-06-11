@@ -2331,8 +2331,9 @@ ExprResult Sema::BuildLambdaExpr(SourceLocation StartLoc,
 
   LambdaExpr *Lambda =
       LambdaExpr::Create(Context, Class, IntroducerRange, CaptureDefault,
-                         CaptureDefaultLoc, ExplicitParams, ExplicitResultType,
-                         CaptureInits, EndLoc, ContainsUnexpandedParameterPack);
+                         LSI->ImpCaptureQualifier, CaptureDefaultLoc,
+                         ExplicitParams, ExplicitResultType, CaptureInits,
+                         EndLoc, ContainsUnexpandedParameterPack);
 
   // If the lambda expression's call operator is not explicitly marked constexpr
   // and is not dependent, analyze the call operator to infer

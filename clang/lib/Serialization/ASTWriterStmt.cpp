@@ -1840,6 +1840,7 @@ void ASTStmtWriter::VisitLambdaExpr(LambdaExpr *E) {
   Record.push_back(E->LambdaExprBits.NumCaptures);
   Record.AddSourceRange(E->IntroducerRange);
   Record.push_back(E->LambdaExprBits.CaptureDefault); // FIXME: stable encoding
+  Record.push_back(E->LambdaExprBits.CaptureDefaultQualifier);
   Record.AddSourceLocation(E->CaptureDefaultLoc);
   Record.push_back(E->LambdaExprBits.ExplicitParams);
   Record.push_back(E->LambdaExprBits.ExplicitResultType);
