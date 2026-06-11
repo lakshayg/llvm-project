@@ -1105,6 +1105,11 @@ def err_this_captured_by_reference : Error<
   "'this' cannot be captured by reference">;
 def err_lambda_capture_mutable_reference : Error<
   "'mutable' cannot be applied to a capture by reference">;
+def err_lambda_capture_qualified_this : Error<
+  "%select{'const'|'mutable'}0 cannot be applied to a capture of "
+  "%select{'this'|'*this'}1">;
+def err_lambda_mutable_capture_constexpr : Error<
+  "a lambda with a mutable capture cannot be %select{constexpr|consteval}0">;
 def ext_p2034_mutable_capture : ExtWarn<
   "mutable lambda captures are a C++29 extension">,
   InGroup<CXX29>;

@@ -888,11 +888,37 @@ bool Parser::ParseLambdaIntroducer(LambdaIntroducer &Intro,
     ExprResult Init;
     SourceLocation LocStart = Tok.getLocation();
 
+    // P2034: an optional `const`/`mutable` qualifier may precede a capture. It
+    // is parsed here, ahead of the capture itself, so that a qualifier on a
+    // `this`/`*this` capture can be diagnosed. `mutable` applies only by copy
+    // (`[mutable& x]` is rejected below); `const` applies by copy (`[const x]`)
+    // or by reference (`[const& x]`).
+    SourceLocation QualifierLoc;
+    if (Tok.is(tok::kw_mutable)) {
+      Qualifier = LCQ_Mutable;
+      QualifierLoc = Tok.getLocation();
+      Diag(Tok, getLangOpts().CPlusPlus29
+                    ? diag::warn_cxx26_compat_mutable_capture
+                    : diag::ext_p2034_mutable_capture);
+      ConsumeToken();
+    } else if (Tok.is(tok::kw_const)) {
+      Qualifier = LCQ_Const;
+      QualifierLoc = Tok.getLocation();
+      Diag(Tok, getLangOpts().CPlusPlus29
+                    ? diag::warn_cxx26_compat_const_capture
+                    : diag::ext_p2034_const_capture);
+      ConsumeToken();
+    }
+
     if (Tok.is(tok::star)) {
       Loc = ConsumeToken();
       if (Tok.is(tok::kw_this)) {
         ConsumeToken();
         Kind = LCK_StarThis;
+        // P2034: const/mutable on *this is deferred and ill-formed.
+        if (Qualifier != LCQ_None)
+          Diag(QualifierLoc, diag::err_lambda_capture_qualified_this)
+              << (Qualifier == LCQ_Mutable) << /*\*this=*/1;
       } else {
         return Result([&] {
           Diag(Tok.getLocation(), diag::err_expected_star_this_capture);
@@ -901,6 +927,10 @@ bool Parser::ParseLambdaIntroducer(LambdaIntroducer &Intro,
     } else if (Tok.is(tok::kw_this)) {
       Kind = LCK_This;
       Loc = ConsumeToken();
+      // P2034: const/mutable on this is deferred and ill-formed.
+      if (Qualifier != LCQ_None)
+        Diag(QualifierLoc, diag::err_lambda_capture_qualified_this)
+            << (Qualifier == LCQ_Mutable) << /*this=*/0;
     } else if (Tok.isOneOf(tok::amp, tok::equal) &&
                NextToken().isOneOf(tok::comma, tok::r_square) &&
                Intro.Default == LCD_None) {
@@ -912,23 +942,6 @@ bool Parser::ParseLambdaIntroducer(LambdaIntroducer &Intro,
           [&] { Diag(Tok.getLocation(), diag::err_capture_default_first); },
           LambdaIntroducerTentativeParse::Incomplete);
     } else {
-      // P2034: an optional `const`/`mutable` qualifier may precede a capture.
-      // `mutable` applies only by copy (`[mutable& x]` is rejected below);
-      // `const` applies by copy (`[const x]`) or by reference (`[const& x]`).
-      if (Tok.is(tok::kw_mutable)) {
-        Qualifier = LCQ_Mutable;
-        Diag(Tok, getLangOpts().CPlusPlus29
-                      ? diag::warn_cxx26_compat_mutable_capture
-                      : diag::ext_p2034_mutable_capture);
-        ConsumeToken();
-      } else if (Tok.is(tok::kw_const)) {
-        Qualifier = LCQ_Const;
-        Diag(Tok, getLangOpts().CPlusPlus29
-                      ? diag::warn_cxx26_compat_const_capture
-                      : diag::ext_p2034_const_capture);
-        ConsumeToken();
-      }
-
       TryConsumeToken(tok::ellipsis, EllipsisLocs[0]);
 
       if (Tok.is(tok::amp)) {
@@ -1469,6 +1482,20 @@ ExprResult Parser::ParseLambdaExpressionAfterIntroducer(
     DiagnoseStaticSpecifierRestrictions(*this, StaticLoc, MutableLoc, Intro);
     DiagnoseConstSpecifierRestrictions(*this, ConstLoc, MutableLoc, StaticLoc,
                                        ParamInfo);
+
+    // P2034: conservatively disallow a mutable capture together with an
+    // explicit constexpr/consteval lambda. Reading a mutable member is not a
+    // constant expression; rather than pin down exactly when it is allowed, the
+    // combination is rejected until experience is accrued.
+    if (ConstexprLoc.isValid() || ConstevalLoc.isValid()) {
+      bool HasMutableCapture = Intro.DefaultQualifier == LCQ_Mutable;
+      for (const auto &C : Intro.Captures)
+        HasMutableCapture |= C.Qualifier == LCQ_Mutable;
+      if (HasMutableCapture)
+        Diag(ConstevalLoc.isValid() ? ConstevalLoc : ConstexprLoc,
+             diag::err_lambda_mutable_capture_constexpr)
+            << ConstevalLoc.isValid();
+    }
 
     addStaticToLambdaDeclSpecifier(*this, StaticLoc, DS);
     addConstexprToLambdaDeclSpecifier(*this, ConstexprLoc, DS);
