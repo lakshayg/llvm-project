@@ -1,9 +1,10 @@
-// Verify the non-static data members synthesized for a closure with a mix of
-// P2034 capture qualifiers. This is the AST-level equivalent of inspecting the
-// closure's NSDMs via reflection (std::meta::type_of / is_mutable_member): a
-// `mutable` capture yields a `mutable` member with top-level const stripped, a
-// `const` capture yields a `const`-qualified (non-mutable) member, and a
-// `const&` capture yields a reference-to-const member.
+// Verify the non-static data members synthesized for closures using P2034
+// capture qualifiers, both as explicit per-capture qualifiers and via qualified
+// capture-defaults. This is the AST-level equivalent of inspecting the closure's
+// NSDMs via reflection (std::meta::type_of / is_mutable_member): a `mutable`
+// capture yields a `mutable` member with top-level const stripped, a `const`
+// capture yields a `const`-qualified (non-mutable) member, and a `const&`
+// capture yields a reference-to-const member.
 
 // Without serialization:
 // RUN: %clang_cc1 -std=c++2d -ast-dump -ast-dump-filter test_p2034 %s | FileCheck %s
@@ -12,14 +13,13 @@
 // RUN: %clang_cc1 -std=c++2d -emit-pch -o %t %s
 // RUN: %clang_cc1 -std=c++2d -x c++ -include-pch %t -ast-dump-all -ast-dump-filter test_p2034 /dev/null | FileCheck %s
 
-auto test_p2034() {
+// A mix of explicit per-capture qualifiers in one closure.
+auto test_p2034_explicit() {
   const int x = 0;
   int y = 0, z = 0;
   return [mutable x, const y, const& z]() { (void)x; (void)y; (void)z; };
 }
-
-// CHECK: FunctionDecl {{.*}} test_p2034
-// CHECK: CXXRecordDecl {{.*}} class definition
+// CHECK-LABEL: FunctionDecl {{.*}} test_p2034_explicit
 // CHECK: CXXMethodDecl {{.*}} operator() 'void () const'
 // `mutable x`: top-level const dropped, member declared mutable.
 // CHECK: FieldDecl {{.*}} implicit 'int' mutable
@@ -27,3 +27,39 @@ auto test_p2034() {
 // CHECK: FieldDecl {{.*}} implicit 'const int'
 // `const& z`: a reference to const.
 // CHECK: FieldDecl {{.*}} implicit 'const int &'
+
+// A qualified capture-default applies its qualifier to every implicit capture.
+auto test_p2034_default_const() {
+  int x = 0, y = 0;
+  return [const =]() { return x + y; };
+}
+// CHECK-LABEL: FunctionDecl {{.*}} test_p2034_default_const
+// CHECK: FieldDecl {{.*}} implicit 'const int'
+// CHECK: FieldDecl {{.*}} implicit 'const int'
+
+auto test_p2034_default_mutable() {
+  int x = 0, y = 0;
+  return [mutable =]() { return x + y; };
+}
+// CHECK-LABEL: FunctionDecl {{.*}} test_p2034_default_mutable
+// CHECK: FieldDecl {{.*}} implicit 'int' mutable
+// CHECK: FieldDecl {{.*}} implicit 'int' mutable
+
+auto test_p2034_default_ref() {
+  int x = 0, y = 0;
+  return [const&]() { return x + y; };
+}
+// CHECK-LABEL: FunctionDecl {{.*}} test_p2034_default_ref
+// CHECK: FieldDecl {{.*}} implicit 'const int &'
+// CHECK: FieldDecl {{.*}} implicit 'const int &'
+
+// An explicit per-capture qualifier overrides the capture-default. Here `x` is
+// captured by reference (allowed under a by-copy default) as `const&`, while the
+// implicit `y` keeps the `mutable =` default.
+auto test_p2034_override() {
+  int x = 0, y = 0;
+  return [mutable =, const& x]() { return x + y; };
+}
+// CHECK-LABEL: FunctionDecl {{.*}} test_p2034_override
+// CHECK: FieldDecl {{.*}} implicit 'const int &'
+// CHECK: FieldDecl {{.*}} implicit 'int' mutable
