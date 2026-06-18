@@ -49,7 +49,8 @@ namespace default_override {
 // overrides the default for that entity and is permitted -- including a by-copy
 // capture under a by-copy default and a by-reference capture under a
 // by-reference default. The matrix below is the full cross product of the five
-// capture-defaults with a plain, const, const&, and mutable explicit capture.
+// capture-defaults with a plain, const, const&, plain &, and mutable explicit
+// capture.
 void f() {
   int x = 0;
 
@@ -57,36 +58,41 @@ void f() {
   auto a1 = [=, x]() { (void)x; };         // expected-error {{redundant capture of 'x'; it is already captured by copy by the capture default}}
   auto a2 = [=, const x]() { (void)x; };   // override plain -> const
   auto a3 = [=, const& x]() { (void)x; };  // by-ref under '=': allowed
+  auto a5 = [=, &x]() { (void)x; };        // plain by-ref under '=': allowed
   auto a4 = [=, mutable x]() { (void)x; };  // override plain -> mutable
-  (void)a1; a2(); a3(); a4();
+  (void)a1; a2(); a3(); a5(); a4();
 
   // Plain by-reference default '&'. By-copy captures are always allowed here.
   auto b1 = [&, x]() { (void)x; };
   auto b2 = [&, const x]() { (void)x; };
   auto b3 = [&, const& x]() { (void)x; };  // override & -> const&
+  auto b5 = [&, &x]() { (void)x; };        // expected-error {{redundant capture of 'x'; it is already captured by reference by the capture default}}
   auto b4 = [&, mutable x]() { (void)x; };
-  b1(); b2(); b3(); b4();
+  b1(); b2(); b3(); (void)b5; b4();
 
   // const-copy default.
   auto c1 = [const =, x]() { (void)x; };        // override const -> plain
   auto c2 = [const =, const x]() { (void)x; };  // expected-error {{redundant capture of 'x'; it is already captured by copy by the capture default}}
   auto c3 = [const =, const& x]() { (void)x; }; // by-ref under '=': allowed
+  auto c5 = [const =, &x]() { (void)x; };       // plain by-ref overrides const-copy
   auto c4 = [const =, mutable x]() { (void)x; }; // override const -> mutable
-  c1(); (void)c2; c3(); c4();
+  c1(); (void)c2; c3(); c5(); c4();
 
   // const-reference default.
   auto d1 = [const&, x]() { (void)x; };         // by-copy under ref default
   auto d2 = [const&, const x]() { (void)x; };
   auto d3 = [const&, const& x]() { (void)x; };  // expected-error {{redundant capture of 'x'; it is already captured by reference by the capture default}}
+  auto d5 = [const&, &x]() { (void)x; };        // override const& -> plain &
   auto d4 = [const&, mutable x]() { (void)x; };
-  d1(); d2(); (void)d3; d4();
+  d1(); d2(); (void)d3; d5(); d4();
 
   // mutable-copy default.
   auto e1 = [mutable =, x]() { (void)x; };        // override mutable -> plain
   auto e2 = [mutable =, const x]() { (void)x; };  // override mutable -> const
   auto e3 = [mutable =, const& x]() { (void)x; }; // by-ref under '=': allowed
+  auto e5 = [mutable =, &x]() { (void)x; };       // plain by-ref under '=': allowed
   auto e4 = [mutable =, mutable x]() { (void)x; }; // expected-error {{redundant capture of 'x'; it is already captured by copy by the capture default}}
-  e1(); e2(); e3(); (void)e4;
+  e1(); e2(); e3(); e5(); (void)e4;
 }
 } // namespace default_override
 
