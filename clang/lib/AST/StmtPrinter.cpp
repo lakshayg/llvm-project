@@ -2350,6 +2350,19 @@ void StmtPrinter::VisitCXXTemporaryObjectExpr(CXXTemporaryObjectExpr *Node) {
 void StmtPrinter::VisitLambdaExpr(LambdaExpr *Node) {
   OS << '[';
   bool NeedComma = false;
+  // P2034: a qualified capture-default ([const =], [mutable =], [const&]).
+  switch (Node->getCaptureDefaultQualifier()) {
+  case LCQ_None:
+    break;
+  case LCQ_Const:
+    OS << "const";
+    if (Node->getCaptureDefault() == LCD_ByCopy)
+      OS << ' ';
+    break;
+  case LCQ_Mutable:
+    OS << "mutable ";
+    break;
+  }
   switch (Node->getCaptureDefault()) {
   case LCD_None:
     break;
@@ -2374,6 +2387,13 @@ void StmtPrinter::VisitLambdaExpr(LambdaExpr *Node) {
     if (NeedComma)
       OS << ", ";
     NeedComma = true;
+
+    // P2034: print an explicit const/mutable capture qualifier. For a
+    // `const&` capture this precedes the `&` printed by the LCK_ByRef case.
+    if (C->isMutableCapture())
+      OS << "mutable ";
+    else if (C->isConstCapture())
+      OS << "const ";
 
     switch (C->getCaptureKind()) {
     case LCK_This:

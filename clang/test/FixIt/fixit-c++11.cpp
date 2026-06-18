@@ -55,7 +55,7 @@ struct S2 {
 };
 
 void S2::f(int i) {
-  (void)[&, &i, &i]{}; // expected-error 2{{'&' cannot precede a capture when the capture default is '&'}}
+  (void)[&, &i, &i]{}; // expected-error 2{{redundant capture of 'i'; it is already captured by reference by the capture default}}
   (void)[i, i]{ }; // expected-error{{'i' can appear only once in a capture list}}
   (void)[&, i, i]{ }; // expected-error{{'i' can appear only once in a capture list}}
   (void)[] mutable {};

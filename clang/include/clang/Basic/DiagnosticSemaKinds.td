@@ -8871,10 +8871,9 @@ def err_throw_object_throwing_dtor : Error<
 let CategoryName = "Lambda Issue" in {
   def err_capture_more_than_once : Error<
     "%0 can appear only once in a capture list">;
-  def err_reference_capture_with_reference_default : Error<
-    "'&' cannot precede a capture when the capture default is '&'">;
-  def err_copy_capture_with_copy_default : Error<
-    "'&' must precede a capture when the capture default is '='">;
+  def err_redundant_capture_default : Error<
+    "redundant capture of %0; it is already captured %select{by reference|"
+    "by copy}1 by the capture default">;
   def err_capture_does_not_name_variable : Error<
     "%0 in capture list does not name a variable">;
   def err_capture_class_member_does_not_name_variable : Error<

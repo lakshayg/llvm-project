@@ -1103,6 +1103,25 @@ def err_expected_comma_or_rsquare : Error<
   "expected ',' or ']' in lambda capture list">;
 def err_this_captured_by_reference : Error<
   "'this' cannot be captured by reference">;
+def err_lambda_capture_mutable_reference : Error<
+  "'mutable' cannot be applied to a capture by reference">;
+def err_lambda_capture_qualified_this : Error<
+  "%select{'const'|'mutable'}0 cannot be applied to a capture of "
+  "%select{'this'|'*this'}1">;
+def err_lambda_mutable_capture_constexpr : Error<
+  "a lambda with a mutable capture cannot be %select{constexpr|consteval}0">;
+def ext_p2034_mutable_capture : ExtWarn<
+  "mutable lambda captures are a C++29 extension">,
+  InGroup<CXX29>;
+def warn_cxx26_compat_mutable_capture : Warning<
+  "mutable lambda captures are incompatible with C++ standards before C++29">,
+  InGroup<CXXPre29Compat>, DefaultIgnore;
+def ext_p2034_const_capture : ExtWarn<
+  "const lambda captures are a C++29 extension">,
+  InGroup<CXX29>;
+def warn_cxx26_compat_const_capture : Warning<
+  "const lambda captures are incompatible with C++ standards before C++29">,
+  InGroup<CXXPre29Compat>, DefaultIgnore;
 def err_expected_capture : Error<
   "expected variable name or 'this' in lambda capture list">;
 def err_expected_lambda_body : Error<"expected body of lambda expression">;
@@ -1114,8 +1133,19 @@ def ext_lambda : ExtWarn<"lambdas are a %select{C++11|clang HLSL}0 extension">,
 def ext_hlsl_lambda : ExtWarn<ext_lambda.Summary>,
   InGroup<HLSLExtension>;
 def err_lambda_decl_specifier_repeated : Error<
-  "%select{'mutable'|'static'|'constexpr'|'consteval'}0 cannot "
+  "%select{'mutable'|'static'|'constexpr'|'consteval'|'const'}0 cannot "
   "appear multiple times in a lambda declarator">;
+def ext_p2034_const_lambda_specifier : ExtWarn<
+  "an explicit 'const' specifier on a lambda is a C++29 extension">,
+  InGroup<CXX29>;
+def warn_cxx26_compat_const_lambda_specifier : Warning<
+  "an explicit 'const' specifier on a lambda is incompatible with C++ "
+  "standards before C++29">,
+  InGroup<CXXPre29Compat>, DefaultIgnore;
+def err_lambda_const_conflicting_specifier : Error<
+  "a lambda cannot be both 'const' and %select{'mutable'|'static'}0">;
+def err_lambda_explicit_object_const : Error<
+  "a lambda with an explicit object parameter cannot be 'const'">;
 def err_lambda_capture_misplaced_ellipsis : Error<
   "ellipsis in pack %select{|init-}0capture must appear %select{after|before}0 "
   "the name of the capture">;

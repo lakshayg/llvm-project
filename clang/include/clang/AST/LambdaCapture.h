@@ -48,6 +48,10 @@ class LambdaCapture {
   //   a capture of a VLA type.
   llvm::PointerIntPair<Decl*, 3> DeclAndBits;
 
+  /// The const/mutable qualifier applied to this capture (P2034);
+  /// orthogonal to the capture kind.
+  LambdaCaptureQualifier Qualifier;
+
   SourceLocation Loc;
   SourceLocation EllipsisLoc;
 
@@ -72,10 +76,20 @@ public:
   /// location to indicate that this is not a pack expansion.
   LambdaCapture(SourceLocation Loc, bool Implicit, LambdaCaptureKind Kind,
                 ValueDecl *Var = nullptr,
-                SourceLocation EllipsisLoc = SourceLocation());
+                SourceLocation EllipsisLoc = SourceLocation(),
+                LambdaCaptureQualifier Qualifier = LCQ_None);
 
   /// Determine the kind of capture.
   LambdaCaptureKind getCaptureKind() const;
+
+  /// Determine the const/mutable qualifier applied to this capture (P2034).
+  LambdaCaptureQualifier getCaptureQualifier() const { return Qualifier; }
+
+  /// Determine whether this capture was qualified with \c mutable.
+  bool isMutableCapture() const { return Qualifier == LCQ_Mutable; }
+
+  /// Determine whether this capture was qualified with \c const.
+  bool isConstCapture() const { return Qualifier == LCQ_Const; }
 
   /// Determine whether this capture handles the C++ \c this
   /// pointer.

@@ -1846,6 +1846,7 @@ void ASTStmtReader::VisitLambdaExpr(LambdaExpr *E) {
   assert(NumCaptures == E->LambdaExprBits.NumCaptures);
   E->IntroducerRange = readSourceRange();
   E->LambdaExprBits.CaptureDefault = Record.readInt();
+  E->LambdaExprBits.CaptureDefaultQualifier = Record.readInt();
   E->CaptureDefaultLoc = readSourceLocation();
   E->LambdaExprBits.ExplicitParams = Record.readInt();
   E->LambdaExprBits.ExplicitResultType = Record.readInt();

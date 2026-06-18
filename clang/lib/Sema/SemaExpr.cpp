@@ -14065,6 +14065,16 @@ static NonConstCaptureKind isReferenceToNonConstCapture(Sema &S, Expr *E) {
   // Unless we have an init-capture, we've gone one step too far.
   if (!Var->isInitCapture())
     DC = Prev;
+
+  // P2034: if the const-ness comes from an explicit `const` capture rather than
+  // from the lambda being non-mutable, the "non-mutable lambda" hint is
+  // misleading (adding `mutable` would not help), so report it as an ordinary
+  // assignment to a const-qualified object instead.
+  if (sema::LambdaScopeInfo *LSI = S.getCurLambda();
+      LSI && LSI->CaptureMap.count(Var) &&
+      LSI->getCapture(Var).isConstCapture())
+    return NCCK_None;
+
   return (isa<BlockDecl>(DC) ? NCCK_Block : NCCK_Lambda);
 }
 
@@ -19316,6 +19326,9 @@ static bool isVariableAlreadyCapturedInScopeInfo(CapturingScopeInfo *CSI,
     //   referenced function type if the entity is a reference to a function.
     //   [...]
     if (Cap.isCopyCapture() && !DeclRefType->isFunctionType() &&
+        // P2034: a `mutable` capture is a genuinely mutable member, so a
+        // reference to it in the body is not const-qualified.
+        !Cap.isMutableCapture() &&
         !(isa<LambdaScopeInfo>(CSI) &&
           !cast<LambdaScopeInfo>(CSI)->lambdaCaptureShouldBeConst()) &&
         !(isa<CapturedRegionScopeInfo>(CSI) &&
@@ -19540,13 +19553,18 @@ static bool captureInLambda(LambdaScopeInfo *LSI, ValueDecl *Var,
                             const bool RefersToCapturedVariable,
                             const TryCaptureKind Kind,
                             SourceLocation EllipsisLoc, const bool IsTopScope,
-                            Sema &S, bool Invalid) {
+                            Sema &S, bool Invalid,
+                            LambdaCaptureQualifier Qualifier) {
   // Determine whether we are capturing by reference or by value.
   bool ByRef = false;
   if (IsTopScope && Kind != TryCaptureKind::Implicit) {
+    // Explicit per-capture: use the qualifier passed for this capture (P2034).
     ByRef = (Kind == TryCaptureKind::ExplicitByRef);
   } else {
+    // Implicit capture: take the kind and, for P2034, the qualifier from this
+    // scope's (possibly qualified) capture-default.
     ByRef = (LSI->ImpCaptureStyle == LambdaScopeInfo::ImpCap_LambdaByref);
+    Qualifier = LSI->ImpCaptureQualifier;
   }
 
   if (BuildAndDiagnose && S.Context.getTargetInfo().getTriple().isWasm() &&
@@ -19569,6 +19587,12 @@ static bool captureInLambda(LambdaScopeInfo *LSI, ValueDecl *Var,
     // to do the former, while EDG does the latter. Core issue 1249 will
     // clarify, but for now we follow GCC because it's a more permissive and
     // easily defensible position.
+    //
+    // P2034: a `const&` capture views the referent as const within the body,
+    // independent of the call operator. The const is on the reference, so it
+    // applies the same way on a const or mutable lambda.
+    if (Qualifier == LCQ_Const)
+      DeclRefType.addConst();
     CaptureType = S.Context.getLValueReferenceType(DeclRefType);
   } else {
     // C++11 [expr.prim.lambda]p14:
@@ -19585,6 +19609,22 @@ static bool captureInLambda(LambdaScopeInfo *LSI, ValueDecl *Var,
       if (!RefType->getPointeeType()->isFunctionType())
         CaptureType = RefType->getPointeeType();
     }
+
+    // P2034: a `mutable` by-copy capture deduces its member type as if by
+    // `auto`, dropping any top-level const so the member is `mutable T` rather
+    // than the ill-formed `mutable const T`.
+    if (Qualifier == LCQ_Mutable && CaptureType.isConstQualified()) {
+      Qualifiers Quals = CaptureType.getQualifiers();
+      Quals.removeConst();
+      CaptureType =
+          S.Context.getQualifiedType(CaptureType.getUnqualifiedType(), Quals);
+    }
+
+    // P2034: a `const` by-copy capture is a genuinely const member, regardless
+    // of whether the call operator is const. This also makes body references to
+    // the capture const (DeclRefType is derived from CaptureType below).
+    if (Qualifier == LCQ_Const)
+      CaptureType.addConst();
 
     // Forbid the lambda copy-capture of autoreleasing variables.
     if (!Invalid &&
@@ -19628,7 +19668,8 @@ static bool captureInLambda(LambdaScopeInfo *LSI, ValueDecl *Var,
     //   The type of such a data member is [...] an lvalue reference to the
     //   referenced function type if the entity is a reference to a function.
     //   [...]
-    if (Const && !CaptureType->isReferenceType() &&
+    // P2034: a `mutable` capture is never const-qualified in the body.
+    if (Const && Qualifier != LCQ_Mutable && !CaptureType->isReferenceType() &&
         !DeclRefType->isFunctionType())
       DeclRefType.addConst();
   }
@@ -19636,7 +19677,7 @@ static bool captureInLambda(LambdaScopeInfo *LSI, ValueDecl *Var,
   // Add the capture.
   if (BuildAndDiagnose)
     LSI->addCapture(Var, /*isBlock=*/false, ByRef, RefersToCapturedVariable,
-                    Loc, EllipsisLoc, CaptureType, Invalid);
+                    Loc, EllipsisLoc, CaptureType, Invalid, Qualifier);
 
   return !Invalid;
 }
@@ -19746,7 +19787,8 @@ static void buildLambdaCaptureFixit(Sema &Sema, LambdaScopeInfo *LSI,
 bool Sema::tryCaptureVariable(
     ValueDecl *Var, SourceLocation ExprLoc, TryCaptureKind Kind,
     SourceLocation EllipsisLoc, bool BuildAndDiagnose, QualType &CaptureType,
-    QualType &DeclRefType, const unsigned *const FunctionScopeIndexToStopAt) {
+    QualType &DeclRefType, const unsigned *const FunctionScopeIndexToStopAt,
+    LambdaCaptureQualifier Qualifier) {
   // An init-capture is notionally from the context surrounding its
   // declaration, but its parent DC is the lambda class.
   DeclContext *VarDC = Var->getDeclContext();
@@ -20042,7 +20084,8 @@ bool Sema::tryCaptureVariable(
       Invalid =
           !captureInLambda(LSI, Var, ExprLoc, BuildAndDiagnose, CaptureType,
                            DeclRefType, Nested, Kind, EllipsisLoc,
-                           /*IsTopScope*/ I == N - 1, *this, Invalid);
+                           /*IsTopScope*/ I == N - 1, *this, Invalid,
+                           Qualifier);
       Nested = true;
     }
 
@@ -20053,12 +20096,13 @@ bool Sema::tryCaptureVariable(
 }
 
 bool Sema::tryCaptureVariable(ValueDecl *Var, SourceLocation Loc,
-                              TryCaptureKind Kind, SourceLocation EllipsisLoc) {
+                              TryCaptureKind Kind, SourceLocation EllipsisLoc,
+                              LambdaCaptureQualifier Qualifier) {
   QualType CaptureType;
   QualType DeclRefType;
   return tryCaptureVariable(Var, Loc, Kind, EllipsisLoc,
                             /*BuildAndDiagnose=*/true, CaptureType,
-                            DeclRefType, nullptr);
+                            DeclRefType, nullptr, Qualifier);
 }
 
 bool Sema::NeedToCaptureVariable(ValueDecl *Var, SourceLocation Loc) {

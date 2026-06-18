@@ -915,11 +915,25 @@ VarDecl *Sema::createLambdaInitCaptureVarDecl(
   return NewVD;
 }
 
-void Sema::addInitCapture(LambdaScopeInfo *LSI, VarDecl *Var, bool ByRef) {
+void Sema::addInitCapture(LambdaScopeInfo *LSI, VarDecl *Var,
+                          LambdaCaptureKind Kind,
+                          LambdaCaptureQualifier Qualifier) {
   assert(Var->isInitCapture() && "init capture flag should be set");
-  LSI->addCapture(Var, /*isBlock=*/false, ByRef,
+  // P2034: the init-capture type is deduced as if by `auto`/`auto&`; a `const`
+  // capture then adds const to the (referent) type. For a by-copy capture this
+  // gives a `const remove_reference_t<T>` member; for a `const&` capture it
+  // gives a `const` lvalue reference.
+  QualType CaptureType = Var->getType();
+  if (Qualifier == LCQ_Const) {
+    if (CaptureType->isReferenceType())
+      CaptureType = Context.getLValueReferenceType(
+          CaptureType.getNonReferenceType().withConst());
+    else
+      CaptureType.addConst();
+  }
+  LSI->addCapture(Var, /*isBlock=*/false, /*isByref=*/Kind == LCK_ByRef,
                   /*isNested=*/false, Var->getLocation(), SourceLocation(),
-                  Var->getType(), /*Invalid=*/false);
+                  CaptureType, /*Invalid=*/false, Qualifier);
 }
 
 // Unlike getCurLambda, getCurrentLambdaScopeUnsafe doesn't
@@ -1112,6 +1126,9 @@ void Sema::ActOnLambdaExpressionAfterIntroducer(LambdaIntroducer &Intro,
     LSI->ImpCaptureStyle = LambdaScopeInfo::ImpCap_LambdaByval;
   else if (Intro.Default == LCD_ByRef)
     LSI->ImpCaptureStyle = LambdaScopeInfo::ImpCap_LambdaByref;
+  // P2034: a qualified capture-default applies its qualifier to every
+  // implicitly-captured entity.
+  LSI->ImpCaptureQualifier = Intro.DefaultQualifier;
   LSI->CaptureDefaultLoc = Intro.DefaultLoc;
   LSI->IntroducerRange = Intro.Range;
   LSI->AfterParameterList = false;
@@ -1268,13 +1285,23 @@ void Sema::ActOnLambdaExpressionAfterIntroducer(LambdaIntroducer &Intro,
       //   identifiers in the lambda-capture shall not be preceded by &.
       //   If a lambda-capture includes a capture-default that is =, [...]
       //   each identifier it contains shall be preceded by &.
-      if (C->Kind == LCK_ByRef && Intro.Default == LCD_ByRef) {
-        Diag(C->Loc, diag::err_reference_capture_with_reference_default)
+      //
+      // P2034 refines this: a capture that restates the capture-default is
+      // redundant and remains ill-formed, but an explicit capture whose
+      // const/mutable qualifier differs from the capture-default's is not
+      // redundant -- it overrides the member's qualifier for that entity --
+      // and so is permitted (e.g. `[const =, mutable x]`, `[&, const& x]`).
+      if (C->Kind == LCK_ByRef && Intro.Default == LCD_ByRef &&
+          C->Qualifier == Intro.DefaultQualifier) {
+        Diag(C->Loc, diag::err_redundant_capture_default)
+            << C->Id << /*by reference*/ 0
             << FixItHint::CreateRemoval(
                 SourceRange(getLocForEndOfToken(PrevCaptureLoc), C->Loc));
         continue;
-      } else if (C->Kind == LCK_ByCopy && Intro.Default == LCD_ByCopy) {
-        Diag(C->Loc, diag::err_copy_capture_with_copy_default)
+      } else if (C->Kind == LCK_ByCopy && Intro.Default == LCD_ByCopy &&
+                 C->Qualifier == Intro.DefaultQualifier) {
+        Diag(C->Loc, diag::err_redundant_capture_default)
+            << C->Id << /*by copy*/ 1
             << FixItHint::CreateRemoval(
                 SourceRange(getLocForEndOfToken(PrevCaptureLoc), C->Loc));
         continue;
@@ -1369,12 +1396,12 @@ void Sema::ActOnLambdaExpressionAfterIntroducer(LambdaIntroducer &Intro,
     }
 
     if (C->Init.isUsable()) {
-      addInitCapture(LSI, cast<VarDecl>(Var), C->Kind == LCK_ByRef);
+      addInitCapture(LSI, cast<VarDecl>(Var), C->Kind, C->Qualifier);
     } else {
       TryCaptureKind Kind = C->Kind == LCK_ByRef
                                 ? TryCaptureKind::ExplicitByRef
                                 : TryCaptureKind::ExplicitByVal;
-      tryCaptureVariable(Var, C->Loc, Kind, EllipsisLoc);
+      tryCaptureVariable(Var, C->Loc, Kind, EllipsisLoc, C->Qualifier);
     }
     if (!LSI->Captures.empty())
       LSI->ExplicitCaptureRanges[LSI->Captures.size() - 1] = C->ExplicitRange;
@@ -2092,14 +2119,17 @@ FieldDecl *Sema::BuildCaptureField(RecordDecl *RD,
 
   // FIXME: Should we really be doing this? A null TypeSourceInfo seems more
   // appropriate, at least for an implicit capture.
-  if (!TSI)
+  // P2034: for a `const` init-capture the field type is const-qualified
+  // (FieldType) while the init-capture variable's TypeSourceInfo is not, so
+  // rebuild trivial source info to match the const member type.
+  if (!TSI || Capture.isConstCapture())
     TSI = Context.getTrivialTypeSourceInfo(FieldType, Loc);
 
   // Build the non-static data member.
   FieldDecl *Field =
       FieldDecl::Create(Context, RD, /*StartLoc=*/Loc, /*IdLoc=*/Loc,
                         /*Id=*/nullptr, FieldType, TSI, /*BW=*/nullptr,
-                        /*Mutable=*/false, ICIS_NoInit);
+                        /*Mutable=*/Capture.isMutableCapture(), ICIS_NoInit);
   // If the variable being captured has an invalid type, mark the class as
   // invalid as well.
   if (!FieldType->isDependentType()) {
@@ -2262,7 +2292,7 @@ ExprResult Sema::BuildLambdaExpr(SourceLocation StartLoc,
         ValueDecl *Var = From.getVariable();
         LambdaCaptureKind Kind = From.isCopyCapture() ? LCK_ByCopy : LCK_ByRef;
         return LambdaCapture(From.getLocation(), IsImplicit, Kind, Var,
-                             From.getEllipsisLoc());
+                             From.getEllipsisLoc(), From.getCaptureQualifier());
       }
     }();
 
@@ -2311,8 +2341,9 @@ ExprResult Sema::BuildLambdaExpr(SourceLocation StartLoc,
 
   LambdaExpr *Lambda =
       LambdaExpr::Create(Context, Class, IntroducerRange, CaptureDefault,
-                         CaptureDefaultLoc, ExplicitParams, ExplicitResultType,
-                         CaptureInits, EndLoc, ContainsUnexpandedParameterPack);
+                         LSI->ImpCaptureQualifier, CaptureDefaultLoc,
+                         ExplicitParams, ExplicitResultType, CaptureInits,
+                         EndLoc, ContainsUnexpandedParameterPack);
 
   // If the lambda expression's call operator is not explicitly marked constexpr
   // and is not dependent, analyze the call operator to infer

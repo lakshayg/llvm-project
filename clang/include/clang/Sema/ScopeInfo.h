@@ -19,6 +19,7 @@
 #include "clang/AST/Type.h"
 #include "clang/Basic/CapturedStmt.h"
 #include "clang/Basic/LLVM.h"
+#include "clang/Basic/Lambda.h"
 #include "clang/Basic/PartialDiagnostic.h"
 #include "clang/Basic/SourceLocation.h"
 #include "clang/Sema/CleanupInfo.h"
@@ -592,6 +593,12 @@ class Capture {
   LLVM_PREFERRED_TYPE(CaptureKind)
   unsigned Kind : 2;
 
+  /// The const/mutable qualifier applied to this capture (P2034). This is
+  /// orthogonal to Kind: a by-copy capture may additionally be const or
+  /// mutable.
+  LLVM_PREFERRED_TYPE(LambdaCaptureQualifier)
+  unsigned CaptureQualifier : 2;
+
   /// Whether this is a nested capture (a capture of an enclosing capturing
   /// scope's capture).
   LLVM_PREFERRED_TYPE(bool)
@@ -619,28 +626,28 @@ class Capture {
 public:
   Capture(ValueDecl *Var, bool Block, bool ByRef, bool IsNested,
           SourceLocation Loc, SourceLocation EllipsisLoc, QualType CaptureType,
-          bool Invalid)
+          bool Invalid, LambdaCaptureQualifier Qualifier = LCQ_None)
       : CapturedVar(Var), Loc(Loc), EllipsisLoc(EllipsisLoc),
         CaptureType(CaptureType), Kind(Block   ? Cap_Block
                                        : ByRef ? Cap_ByRef
                                                : Cap_ByCopy),
-        Nested(IsNested), CapturesThis(false), ODRUsed(false),
-        NonODRUsed(false), Invalid(Invalid) {}
+        CaptureQualifier(Qualifier), Nested(IsNested), CapturesThis(false),
+        ODRUsed(false), NonODRUsed(false), Invalid(Invalid) {}
 
   enum IsThisCapture { ThisCapture };
   Capture(IsThisCapture, bool IsNested, SourceLocation Loc,
           QualType CaptureType, const bool ByCopy, bool Invalid)
       : Loc(Loc), CaptureType(CaptureType),
-        Kind(ByCopy ? Cap_ByCopy : Cap_ByRef), Nested(IsNested),
-        CapturesThis(true), ODRUsed(false), NonODRUsed(false),
-        Invalid(Invalid) {}
+        Kind(ByCopy ? Cap_ByCopy : Cap_ByRef), CaptureQualifier(LCQ_None),
+        Nested(IsNested), CapturesThis(true), ODRUsed(false),
+        NonODRUsed(false), Invalid(Invalid) {}
 
   enum IsVLACapture { VLACapture };
   Capture(IsVLACapture, const VariableArrayType *VLA, bool IsNested,
           SourceLocation Loc, QualType CaptureType)
       : CapturedVLA(VLA), Loc(Loc), CaptureType(CaptureType), Kind(Cap_VLA),
-        Nested(IsNested), CapturesThis(false), ODRUsed(false),
-        NonODRUsed(false), Invalid(false) {}
+        CaptureQualifier(LCQ_None), Nested(IsNested), CapturesThis(false),
+        ODRUsed(false), NonODRUsed(false), Invalid(false) {}
 
   bool isThisCapture() const { return CapturesThis; }
   bool isVariableCapture() const {
@@ -651,6 +658,13 @@ public:
   bool isReferenceCapture() const { return Kind == Cap_ByRef; }
   bool isBlockCapture() const { return Kind == Cap_Block; }
   bool isVLATypeCapture() const { return Kind == Cap_VLA; }
+
+  /// Retrieve the const/mutable qualifier applied to this capture (P2034).
+  LambdaCaptureQualifier getCaptureQualifier() const {
+    return static_cast<LambdaCaptureQualifier>(CaptureQualifier);
+  }
+  bool isMutableCapture() const { return CaptureQualifier == LCQ_Mutable; }
+  bool isConstCapture() const { return CaptureQualifier == LCQ_Const; }
 
   bool isNested() const { return Nested; }
 
@@ -703,6 +717,11 @@ public:
 
   ImplicitCaptureStyle ImpCaptureStyle;
 
+  /// P2034: the const/mutable qualifier applied by a qualified capture-default
+  /// (`[const =]`, `[mutable =]`, `[const&]`) to every implicitly-captured
+  /// entity. LCQ_None for an unqualified default or no default.
+  LambdaCaptureQualifier ImpCaptureQualifier = LCQ_None;
+
   CapturingScopeInfo(DiagnosticsEngine &Diag, ImplicitCaptureStyle Style)
       : FunctionScopeInfo(Diag), ImpCaptureStyle(Style) {}
 
@@ -732,9 +751,10 @@ public:
 
   void addCapture(ValueDecl *Var, bool isBlock, bool isByref, bool isNested,
                   SourceLocation Loc, SourceLocation EllipsisLoc,
-                  QualType CaptureType, bool Invalid) {
+                  QualType CaptureType, bool Invalid,
+                  LambdaCaptureQualifier Qualifier = LCQ_None) {
     Captures.push_back(Capture(Var, isBlock, isByref, isNested, Loc,
-                               EllipsisLoc, CaptureType, Invalid));
+                               EllipsisLoc, CaptureType, Invalid, Qualifier));
     CaptureMap[Var] = Captures.size();
   }
 

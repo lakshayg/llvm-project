@@ -6,11 +6,11 @@ class X0 {
 
     (void)[foo, foo] () {}; // expected-error {{'foo' can appear only once}}
     (void)[this, this] () {}; // expected-error {{'this' can appear only once}}
-    (void)[=, foo] () {}; // expected-error {{'&' must precede a capture when}}
+    (void)[=, foo] () {}; // expected-error {{redundant capture of 'foo'; it is already captured by copy by the capture default}}
     (void)[=, &foo] () {};
     (void)[=, this] () {}; // expected-warning {{C++20 extension}}
     (void)[&, foo] () {};
-    (void)[&, &foo] () {}; // expected-error {{'&' cannot precede a capture when}} 
+    (void)[&, &foo] () {}; // expected-error {{redundant capture of 'foo'; it is already captured by reference by the capture default}}
     (void)[&, this] () {};
   }
 };
@@ -22,7 +22,7 @@ struct S2 {
 
 void S2::f(int i) {
   (void)[&, i]{ };
-  (void)[&, &i]{ }; // expected-error{{'&' cannot precede a capture when the capture default is '&'}}
+  (void)[&, &i]{ }; // expected-error{{redundant capture of 'i'; it is already captured by reference by the capture default}}
   (void)[=, this]{ }; // expected-warning{{C++20 extension}}
   (void)[=]{ this->g(i); };
   (void)[i, i]{ }; // expected-error{{'i' can appear only once in a capture list}}

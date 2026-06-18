@@ -1347,15 +1347,23 @@ bool Sema::CheckCXXThisCapture(SourceLocation Loc, const bool Explicit,
         }
         return true;
       }
-      if (CSI->ImpCaptureStyle == CapturingScopeInfo::ImpCap_LambdaByref ||
+      // Regarding (Explicit && idx == MaxFunctionScopesIndex): only the first
+      // iteration through can be an explicit capture, all enclosing closures,
+      // if any, must perform implicit captures.
+      bool IsExplicitInnermost = Explicit && idx == MaxFunctionScopesIndex;
+      bool CanCaptureThis =
+          CSI->ImpCaptureStyle == CapturingScopeInfo::ImpCap_LambdaByref ||
           CSI->ImpCaptureStyle == CapturingScopeInfo::ImpCap_LambdaByval ||
           CSI->ImpCaptureStyle == CapturingScopeInfo::ImpCap_Block ||
           CSI->ImpCaptureStyle == CapturingScopeInfo::ImpCap_CapturedRegion ||
-          (Explicit && idx == MaxFunctionScopesIndex)) {
-        // Regarding (Explicit && idx == MaxFunctionScopesIndex): only the first
-        // iteration through can be an explicit capture, all enclosing closures,
-        // if any, must perform implicit captures.
+          IsExplicitInnermost;
 
+      // P2034: a qualified capture-default ([const =], [mutable =], [const&])
+      // does not implicitly capture *this; only an explicit capture does.
+      if (CSI->ImpCaptureQualifier != LCQ_None && !IsExplicitInnermost)
+        CanCaptureThis = false;
+
+      if (CanCaptureThis) {
         // This closure can capture 'this'; continue looking upwards.
         NumCapturingClosures++;
         continue;

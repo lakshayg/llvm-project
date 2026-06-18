@@ -7199,12 +7199,14 @@ public:
                           TryCaptureKind Kind, SourceLocation EllipsisLoc,
                           bool BuildAndDiagnose, QualType &CaptureType,
                           QualType &DeclRefType,
-                          const unsigned *const FunctionScopeIndexToStopAt);
+                          const unsigned *const FunctionScopeIndexToStopAt,
+                          LambdaCaptureQualifier Qualifier = LCQ_None);
 
   /// Try to capture the given variable.
   bool tryCaptureVariable(ValueDecl *Var, SourceLocation Loc,
                           TryCaptureKind Kind = TryCaptureKind::Implicit,
-                          SourceLocation EllipsisLoc = SourceLocation());
+                          SourceLocation EllipsisLoc = SourceLocation(),
+                          LambdaCaptureQualifier Qualifier = LCQ_None);
 
   /// Checks if the variable must be captured.
   bool NeedToCaptureVariable(ValueDecl *Var, SourceLocation Loc);
@@ -9221,7 +9223,9 @@ public:
       IdentifierInfo *Id, unsigned InitStyle, Expr *Init, DeclContext *DeclCtx);
 
   /// Add an init-capture to a lambda scope.
-  void addInitCapture(sema::LambdaScopeInfo *LSI, VarDecl *Var, bool ByRef);
+  void addInitCapture(sema::LambdaScopeInfo *LSI, VarDecl *Var,
+                      LambdaCaptureKind Kind,
+                      LambdaCaptureQualifier Qualifier = LCQ_None);
 
   /// Note that we have finished the explicit captures for the
   /// given lambda.
