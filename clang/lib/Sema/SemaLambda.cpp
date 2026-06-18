@@ -1285,12 +1285,20 @@ void Sema::ActOnLambdaExpressionAfterIntroducer(LambdaIntroducer &Intro,
       //   identifiers in the lambda-capture shall not be preceded by &.
       //   If a lambda-capture includes a capture-default that is =, [...]
       //   each identifier it contains shall be preceded by &.
-      if (C->Kind == LCK_ByRef && Intro.Default == LCD_ByRef) {
+      //
+      // P2034 refines this: a capture that restates the capture-default is
+      // redundant and remains ill-formed, but an explicit capture whose
+      // const/mutable qualifier differs from the capture-default's is not
+      // redundant -- it overrides the member's qualifier for that entity --
+      // and so is permitted (e.g. `[const =, mutable x]`, `[&, const& x]`).
+      if (C->Kind == LCK_ByRef && Intro.Default == LCD_ByRef &&
+          C->Qualifier == Intro.DefaultQualifier) {
         Diag(C->Loc, diag::err_reference_capture_with_reference_default)
             << FixItHint::CreateRemoval(
                 SourceRange(getLocForEndOfToken(PrevCaptureLoc), C->Loc));
         continue;
-      } else if (C->Kind == LCK_ByCopy && Intro.Default == LCD_ByCopy) {
+      } else if (C->Kind == LCK_ByCopy && Intro.Default == LCD_ByCopy &&
+                 C->Qualifier == Intro.DefaultQualifier) {
         Diag(C->Loc, diag::err_copy_capture_with_copy_default)
             << FixItHint::CreateRemoval(
                 SourceRange(getLocForEndOfToken(PrevCaptureLoc), C->Loc));

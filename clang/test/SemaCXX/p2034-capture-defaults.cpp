@@ -42,6 +42,45 @@ void f() {
 }
 } // namespace mutable_ref_ill_formed
 
+namespace default_override {
+// P2034: an explicit capture whose const/mutable qualifier differs from the
+// capture-default's overrides the default for that entity and is permitted,
+// even when it is a by-copy capture under a by-copy default (or a by-reference
+// capture under a by-reference default). A capture that merely restates the
+// default's qualifier is redundant and remains ill-formed.
+void f() {
+  int x = 0;
+
+  // By-copy capture under a by-copy default: allowed when the qualifier differs.
+  auto a = [const =, mutable x]() { return ++x; };  // x mutable, overrides const
+  a();
+  auto b = [mutable =, const x]() { return x; };    // x const, overrides mutable
+  b();
+  auto c = [=, mutable x]() { return ++x; };        // x mutable, overrides plain
+  c();
+  auto d = [=, const x]() { return x; };            // x const, overrides plain
+  d();
+
+  // Redundant: the explicit qualifier matches the default. Still ill-formed.
+  auto e = [=, x]() { return x; };                  // expected-error {{'&' must precede a capture when the capture default is '='}}
+  (void)e;
+  auto g = [const =, const x]() { return x; };      // expected-error {{'&' must precede a capture when the capture default is '='}}
+  (void)g;
+  auto h = [mutable =, mutable x]() { return x; };  // expected-error {{'&' must precede a capture when the capture default is '='}}
+  (void)h;
+
+  // By-reference capture under a by-reference default: same principle.
+  auto i = [&, const& x]() { return x; };           // x const ref, overrides plain &
+  i();
+  auto j = [const&, & x]() { return ++x; };         // x plain ref, overrides const&
+  j();
+  auto k = [&, &x]() { return x; };                 // expected-error {{'&' cannot precede a capture when the capture default is '&'}}
+  (void)k;
+  auto l = [const&, const& x]() { return x; };      // expected-error {{'&' cannot precede a capture when the capture default is '&'}}
+  (void)l;
+}
+} // namespace default_override
+
 namespace no_implicit_this {
 struct S {
   int m;

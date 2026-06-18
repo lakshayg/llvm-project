@@ -53,13 +53,25 @@ auto test_p2034_default_ref() {
 // CHECK: FieldDecl {{.*}} implicit 'const int &'
 // CHECK: FieldDecl {{.*}} implicit 'const int &'
 
-// An explicit per-capture qualifier overrides the capture-default. Here `x` is
-// captured by reference (allowed under a by-copy default) as `const&`, while the
-// implicit `y` keeps the `mutable =` default.
-auto test_p2034_override() {
+// An explicit per-capture qualifier overrides the capture-default when it
+// differs from it -- including a by-copy capture under a by-copy default. Here
+// `x` overrides the `const =` default to `mutable`, while implicit `y` stays
+// const.
+auto test_p2034_override_copy() {
   int x = 0, y = 0;
-  return [mutable =, const& x]() { return x + y; };
+  return [const =, mutable x]() { return x + y; };
 }
-// CHECK-LABEL: FunctionDecl {{.*}} test_p2034_override
-// CHECK: FieldDecl {{.*}} implicit 'const int &'
+// CHECK-LABEL: FunctionDecl {{.*}} test_p2034_override_copy
 // CHECK: FieldDecl {{.*}} implicit 'int' mutable
+// CHECK: FieldDecl {{.*}} implicit 'const int'
+
+// The same override applies to a by-reference capture under a by-reference
+// default: `x` overrides the plain `&` default to `const&`, while implicit `y`
+// stays a plain reference.
+auto test_p2034_override_ref() {
+  int x = 0, y = 0;
+  return [&, const& x]() { return x + y; };
+}
+// CHECK-LABEL: FunctionDecl {{.*}} test_p2034_override_ref
+// CHECK: FieldDecl {{.*}} implicit 'const int &'
+// CHECK: FieldDecl {{.*}} implicit 'int &'
