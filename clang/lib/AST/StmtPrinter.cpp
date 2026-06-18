@@ -2388,6 +2388,13 @@ void StmtPrinter::VisitLambdaExpr(LambdaExpr *Node) {
       OS << ", ";
     NeedComma = true;
 
+    // P2034: print an explicit const/mutable capture qualifier. For a
+    // `const&` capture this precedes the `&` printed by the LCK_ByRef case.
+    if (C->isMutableCapture())
+      OS << "mutable ";
+    else if (C->isConstCapture())
+      OS << "const ";
+
     switch (C->getCaptureKind()) {
     case LCK_This:
       OS << "this";
@@ -2398,20 +2405,12 @@ void StmtPrinter::VisitLambdaExpr(LambdaExpr *Node) {
       break;
 
     case LCK_ByRef:
-      // P2034: a `const&` capture.
-      if (C->isConstCapture())
-        OS << "const ";
       if (Node->getCaptureDefault() != LCD_ByRef || Node->isInitCapture(C))
         OS << '&';
       OS << C->getCapturedVar()->getName();
       break;
 
     case LCK_ByCopy:
-      // P2034: print an explicit const/mutable capture qualifier.
-      if (C->isMutableCapture())
-        OS << "mutable ";
-      else if (C->isConstCapture())
-        OS << "const ";
       OS << C->getCapturedVar()->getName();
       break;
 

@@ -48,9 +48,8 @@ class LambdaCapture {
   //   a capture of a VLA type.
   llvm::PointerIntPair<Decl*, 3> DeclAndBits;
 
-  /// The const/mutable qualifier applied to this capture (P2034).
-  /// Stored as a LambdaCaptureQualifier; orthogonal to the capture kind.
-  LLVM_PREFERRED_TYPE(LambdaCaptureQualifier)
+  /// The const/mutable qualifier (a LambdaCaptureQualifier) applied to this
+  /// capture (P2034); orthogonal to the capture kind.
   unsigned Qualifier : 2;
 
   SourceLocation Loc;
