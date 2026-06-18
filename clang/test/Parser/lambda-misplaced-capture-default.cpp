@@ -12,7 +12,7 @@ void Test() {
   [i, = ] {};  // expected-error {{capture default must be first}}
   [i, = x] {}; // expected-error {{expected variable name or 'this' in lambda capture list}}
   [=, &i] {};  // ok
-  [&, &i] {};  // expected-error {{'&' cannot precede a capture when the capture default is '&'}}
+  [&, &i] {};  // expected-error {{redundant capture of 'i'; it is already captured by reference by the capture default}}
   [&x = i] {}; // ok
   [=, &x = i] {};  // ok
   [x = &i] {};     // ok

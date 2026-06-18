@@ -62,11 +62,11 @@ void f() {
   d();
 
   // Redundant: the explicit qualifier matches the default. Still ill-formed.
-  auto e = [=, x]() { return x; };                  // expected-error {{'&' must precede a capture when the capture default is '='}}
+  auto e = [=, x]() { return x; };                  // expected-error {{redundant capture of 'x'; it is already captured by copy by the capture default}}
   (void)e;
-  auto g = [const =, const x]() { return x; };      // expected-error {{'&' must precede a capture when the capture default is '='}}
+  auto g = [const =, const x]() { return x; };      // expected-error {{redundant capture of 'x'; it is already captured by copy by the capture default}}
   (void)g;
-  auto h = [mutable =, mutable x]() { return x; };  // expected-error {{'&' must precede a capture when the capture default is '='}}
+  auto h = [mutable =, mutable x]() { return x; };  // expected-error {{redundant capture of 'x'; it is already captured by copy by the capture default}}
   (void)h;
 
   // By-reference capture under a by-reference default: same principle.
@@ -74,9 +74,9 @@ void f() {
   i();
   auto j = [const&, & x]() { return ++x; };         // x plain ref, overrides const&
   j();
-  auto k = [&, &x]() { return x; };                 // expected-error {{'&' cannot precede a capture when the capture default is '&'}}
+  auto k = [&, &x]() { return x; };                 // expected-error {{redundant capture of 'x'; it is already captured by reference by the capture default}}
   (void)k;
-  auto l = [const&, const& x]() { return x; };      // expected-error {{'&' cannot precede a capture when the capture default is '&'}}
+  auto l = [const&, const& x]() { return x; };      // expected-error {{redundant capture of 'x'; it is already captured by reference by the capture default}}
   (void)l;
 }
 } // namespace default_override

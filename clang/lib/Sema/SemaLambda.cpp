@@ -1293,13 +1293,15 @@ void Sema::ActOnLambdaExpressionAfterIntroducer(LambdaIntroducer &Intro,
       // and so is permitted (e.g. `[const =, mutable x]`, `[&, const& x]`).
       if (C->Kind == LCK_ByRef && Intro.Default == LCD_ByRef &&
           C->Qualifier == Intro.DefaultQualifier) {
-        Diag(C->Loc, diag::err_reference_capture_with_reference_default)
+        Diag(C->Loc, diag::err_redundant_capture_default)
+            << C->Id << /*by reference*/ 0
             << FixItHint::CreateRemoval(
                 SourceRange(getLocForEndOfToken(PrevCaptureLoc), C->Loc));
         continue;
       } else if (C->Kind == LCK_ByCopy && Intro.Default == LCD_ByCopy &&
                  C->Qualifier == Intro.DefaultQualifier) {
-        Diag(C->Loc, diag::err_copy_capture_with_copy_default)
+        Diag(C->Loc, diag::err_redundant_capture_default)
+            << C->Id << /*by copy*/ 1
             << FixItHint::CreateRemoval(
                 SourceRange(getLocForEndOfToken(PrevCaptureLoc), C->Loc));
         continue;
